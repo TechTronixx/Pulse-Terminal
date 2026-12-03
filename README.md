@@ -15,6 +15,10 @@ A fast, single-view terminal for crypto, US stocks and commodities in real time,
 | :-----------------------------------: | :---------------------------------: |
 | ![Light Mode](./screenshot-light.png) | ![Dark Mode](./screenshot-dark.png) |
 
+|                    On-chain view (BTC)                     |
+| :--------------------------------------------------------: |
+| ![On-chain view](./screenshot-onchain.png) |
+
 ## Live Demo
 
 **https://pulse-terminal.vercel.app**
