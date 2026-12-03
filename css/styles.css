@@ -1,6 +1,24 @@
 /* Pulse Terminal -- flat trading canvas. Tokens first, then layout, then components. */
 
 @font-face {
+  font-family: "Roobert";
+  src: url("../fonts/roobert-400.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roobert";
+  src: url("../fonts/roobert-500.woff") format("woff");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Roobert";
+  src: url("../fonts/roobert-700.woff") format("woff");
+  font-weight: 600 700;
+  font-display: swap;
+}
+@font-face {
   font-family: "Satoshi";
   src: url("../fonts/satoshi-400.woff2") format("woff2");
   font-weight: 400;
@@ -26,7 +44,7 @@
 }
 
 :root {
-  --font: "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font: "Roobert", "Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Chivo Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --radius: 6px;
@@ -594,6 +612,8 @@ kbd {
   color: var(--down);
 }
 .lg-vwap { color: var(--lg-vwap) !important; }
+.lg-rp { color: #f7931a !important; }
+.lg-rp70 { color: #2ec4b6 !important; }
 .lg-ema9 { color: var(--lg-ema9) !important; }
 .lg-ema21 { color: var(--lg-ema21) !important; }
 .lg-fast { color: var(--lg-fast) !important; }
@@ -1630,6 +1650,53 @@ kbd {
   border-block: 1px solid var(--line);
   font-size: 11.5px;
   color: var(--text-3);
+}
+
+/* why-list + flip note + long-run on-chain lean (Signal tab) */
+.why-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.why-list li {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.flip-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+}
+.oc-lean {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.oc-lean-title {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.oc-lean-note {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* timeframe list: TF | wave meter | last dot | read */

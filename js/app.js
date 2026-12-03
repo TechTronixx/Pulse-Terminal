@@ -14,6 +14,7 @@
   const INDICATORS = [
     { key: "vol", name: "Volume", desc: "Bars at the bottom of the price pane: how much traded in each candle. Copper = candle closed up, grey = closed down." },
     { key: "vwap", name: "VWAP", note: "Session, UTC", desc: "Volume-weighted average price since 00:00 UTC. Price above VWAP means buyers are paying more than today's average; below means sellers are in control." },
+    { key: "rp", name: "Realized Price", note: "BTC / ETH", desc: "Orange line: the average price at which every coin last moved on-chain \u2014 the market's rough cost basis. Teal line: 30% below it (0.7\u00d7), the band BTC has historically bottomed near after losing realized price. On-chain daily data; only for BTC and ETH." },
     { key: "ema", name: "EMA 9 / 21", desc: "Two exponential moving averages. Blue (9) reacts fast, purple (21) is slower. Blue above purple = short-term uptrend." },
     { key: "rsi", name: "RSI 14", desc: "Relative Strength Index in its own pane, 0 to 100. Above 70 = overbought, below 30 = oversold." },
     { key: "vpvr", name: "VPVR", note: "Visible range", settings: "menuVpvr", desc: "Volume profile on the right edge: how much traded at each price in the visible range. POC = busiest price, VAH / VAL = the band holding 70% of volume." },
@@ -41,7 +42,7 @@
     panelOpen: true,
     panelW: null,
     watch: ["BTC", "ETH", "SOL", "NVDA", "SPY", "XAU", "CL"],
-    ind: { vol: true, vwap: false, ema: false, rsi: false, vpvr: false, ichi: false, mcb: true },
+    ind: { vol: true, vwap: false, rp: false, ema: false, rsi: false, vpvr: false, ichi: false, mcb: true },
     mcb: Object.assign({}, I.MCB_DEFAULTS),
     ichi: Object.assign({ preset: "auto" }, I.ICHIMOKU_PRESETS.classic),
     alerts: { inApp: true, notify: false },
@@ -123,7 +124,63 @@
 
   // ---------------------------------------------------------------- chart + model
   const chartView = PulseChart.create($("chart"), { theme: state.theme });
-  let model = { bars: [], ha: [], vwap: [], ema9: [], ema21: [], rsi: [], mcb: null };
+  let model = { bars: [], ha: [], vwap: [], ema9: [], ema21: [], rsi: [], mcb: null, rp: null };
+  // ---- on-chain data (realized price overlay + long-run read), BTC / ETH ----
+  const ONCHAIN_ASSET = { BTC: "btc", ETH: "eth" };
+  const onchainCache = new Map();
+  let onchain = null;
+  let onchainGen = 0;
+
+  function loadOnchain(asset) {
+    if (onchainCache.has(asset)) return onchainCache.get(asset);
+    const p = fetch(`/api/onchain?asset=${asset}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+    onchainCache.set(asset, p);
+    p.catch(() => onchainCache.delete(asset));
+    return p;
+  }
+
+  // Realized price aligned to chart bars: the last known on-chain value at or before
+  // each bar (daily points carry forward within a day, weekly points carry a full week).
+  function rpSeries(bars, data) {
+    if (!data || !data.t || !data.s || !data.s.rp) return null;
+    const { t: ts, s } = data;
+    const out = new Array(bars.length).fill(NaN);
+    let j = -1;
+    let last = NaN;
+    for (let i = 0; i < bars.length; i++) {
+      const bt = bars[i].time;
+      while (j + 1 < ts.length && ts[j + 1] <= bt) {
+        j++;
+        const v = s.rp[j];
+        if (typeof v === "number" && Number.isFinite(v)) last = v;
+      }
+      out[i] = j >= 0 ? last : NaN;
+    }
+    return out.some((v) => !isNa(v)) ? out : null;
+  }
+
+  function applyOnchain(data) {
+    onchain = data;
+    model = computeModel(model.bars);
+    if (model.bars.length) chartView.setData(model);
+    renderLegendVisibility();
+    updateLegend();
+    renderVerdict(true);
+  }
+
+  function ensureOnchain() {
+    const asset = ONCHAIN_ASSET[state.pair];
+    if (!asset) {
+      onchain = null;
+      return;
+    }
+    const gen = ++onchainGen;
+    loadOnchain(asset)
+      .then((d) => {
+        if (gen === onchainGen && d && d !== onchain) applyOnchain(d);
+      })
+      .catch((err) => console.warn("[onchain]", err));
+  }
   let vpvrView = null;
   let lastBarTime = null;
   let hoverIndex = -1;
@@ -144,6 +201,7 @@
       rsi: I.rsi(closes, 14),
       mcb: state.ind.mcb ? I.marketCipherB(bars, state.mcb) : null,
       ichi: state.ind.ichi ? I.ichimoku(bars, ichiParams()) : null,
+      rp: state.ind.rp && onchain && ONCHAIN_ASSET[state.pair] === onchain.asset ? rpSeries(bars, onchain) : null,
       tf: state.tf,
       closes,
     };
@@ -261,6 +319,7 @@
       updateInsights(true);
       scheduleReads(true);
       loadVwapSeed(bars);
+      ensureOnchain();
     },
     onBars(bars, { from, reset, closedTimes, trimmed }) {
       if (!historyReady) return;
@@ -385,6 +444,7 @@
 
   function toggleIndicator(key, on) {
     state.ind[key] = on === undefined ? !state.ind[key] : !!on;
+    if (key === "rp" && state.ind.rp && ONCHAIN_ASSET[state.pair] && !onchain) ensureOnchain();
     applyIndicators();
   }
 
@@ -488,6 +548,8 @@
     $("bookBase").textContent = `(${it.id})`;
     $("statusSrc").textContent = it.venue === "spot" ? "Binance spot, public data" : "Binance USD-M perpetual, public data";
     renderLegendMeta();
+    const oc = $("onchainBtn");
+    if (oc) oc.hidden = !ONCHAIN_ASSET[state.pair];
   }
 
   function renderLegendMeta() {
@@ -536,10 +598,27 @@
     $("themeIcon").setAttribute("href", name === "dark" ? "#i-sun" : "#i-moon");
     $("themeBtn").setAttribute("aria-label", name === "dark" ? "Switch to light theme" : "Switch to dark theme");
     chartView.setTheme(name, model);
+    if (window.PulseOnchainView && PulseOnchainView.isOpen()) PulseOnchainView.setTheme(name);
     if (vpvrView) vpvrView.refreshTheme();
     save();
   }
   $("themeBtn").addEventListener("click", () => applyTheme(state.theme === "dark" ? "light" : "dark"));
+
+  // ---------------------------------------------------------------- on-chain dashboard
+  function openOnchain() {
+    if (!window.PulseOnchainView || !ONCHAIN_ASSET[state.pair]) return;
+    PulseOnchainView.open(ONCHAIN_ASSET[state.pair], {
+      theme: state.theme,
+      load: loadOnchain,
+      onClose: () => {
+        const b = $("onchainBtn");
+        if (b && !b.hidden) b.focus();
+      },
+    });
+  }
+
+  $("onchainBtn").addEventListener("click", openOnchain);
+  $("vdOcOpen").addEventListener("click", openOnchain);
 
   // ---------------------------------------------------------------- quote + ticker
   let lastTicker = null;
@@ -705,6 +784,10 @@
     chgEl.dataset.dir = chg >= 0 ? "up" : "down";
     setVal("lgV", b.volume, fmtQty);
     if (state.ind.vwap) setVal("lgVwap", model.vwap[i], fmtPrice);
+    if (state.ind.rp && model.rp) {
+      setVal("lgRp", model.rp[i], fmtPrice);
+      setVal("lgRp70", model.rp[i] * 0.7, fmtPrice);
+    }
     if (state.ind.ema) {
       setVal("lgEma9", model.ema9[i], fmtPrice);
       setVal("lgEma21", model.ema21[i], fmtPrice);
@@ -737,6 +820,7 @@
   function renderLegendVisibility() {
     $("lgVolRow").hidden = !state.ind.vol;
     $("lgVwapRow").hidden = !state.ind.vwap;
+    $("lgRpRow").hidden = !(state.ind.rp && model.rp);
     $("lgEmaRow").hidden = !state.ind.ema;
     $("legendMcb").hidden = !state.ind.mcb;
     $("legendRsi").hidden = !state.ind.rsi;
@@ -1312,13 +1396,18 @@
       $("vdBias").textContent = "Reading data";
       $("vdScore").textContent = "\u2013";
       $("vdNote").textContent = "Fetching timeframes, sentiment, news and fundamentals\u2026";
+      $("vdWhy").hidden = true;
+      $("vdFlip").hidden = true;
     } else {
       const tone = ov.action === "Long" ? "up" : ov.action === "Short" ? "down" : "flat";
       hero.dataset.tone = tone;
       hero.dataset.bias = toneOf(ov.score);
-      $("vdAction").textContent = ov.action;
+      // plain words for the hero: the whole point of this panel
+      $("vdAction").textContent = ov.action === "Long" ? "Buy now" : ov.action === "Short" ? "Sell / short" : "Wait";
       $("vdBias").textContent = `${ov.bias} bias`;
-      $("vdScore").textContent = `Score ${signed(ov.score)}`;
+      const conf = Math.round(50 + 50 * Math.abs(ov.score) * (ov.total ? ov.agree / ov.total : 0));
+      $("vdScore").textContent = `Score ${signed(ov.score)} \u00b7 Confidence ${conf}%`;
+      $("vdScore").dataset.tip = `Confidence blends how far the score sits past the ${ov.score >= 0 ? "+25 Buy" : "-25 Sell"} line with how many of the four parts agree (${ov.agree} of ${ov.total}). A rule-based read, not advice.`;
       $("vdAgree").textContent = `${ov.agree} of ${ov.total} parts agree`;
       $("vdMark").style.left = `${((ov.score + 1) / 2) * 100}%`;
 
@@ -1330,6 +1419,49 @@
       else if (ov.note) note = `${ov.note}.`;
       else note = `No clear edge: ${tfs}. Wait for the timeframes to line up.`;
       $("vdNote").textContent = note;
+
+      // the drivers behind the score, one short line each
+      const why = [];
+      if (parts.technical !== null && tally.ready) {
+        const lean = tally.bull > tally.bear ? "bullish" : tally.bear > tally.bull ? "bearish" : "flat";
+        why.push(`Charts: ${tally.ready} timeframes read, most lean ${lean}`);
+      }
+      if (fng && fng.value !== undefined) {
+        const side = fng.value <= 45 ? "fearful" : fng.value >= 55 ? "greedy" : "neutral";
+        why.push(`Sentiment: Fear & Greed ${Math.round(fng.value)}, ${side}`);
+      }
+      if (parts.news !== null) why.push(`News tone: ${parts.news > 0.05 ? "positive" : parts.news < -0.05 ? "negative" : "mixed"} this week`);
+      if (fundamentalsData && Number.isFinite(fundamentalsData.change30d)) {
+        const c30 = fundamentalsData.change30d;
+        why.push(`Fundamentals: price ${c30 >= 0 ? "up" : "down"} ${Math.abs(Math.round(c30))}% over 30 days`);
+      }
+      const whyEl = $("vdWhy");
+      whyEl.hidden = why.length < 2;
+      if (whyEl.children.length !== why.length) {
+        whyEl.innerHTML = "";
+        for (let k = 0; k < why.length; k++) whyEl.appendChild(document.createElement("li"));
+      }
+      for (let k = 0; k < why.length; k++) whyEl.children[k].textContent = why[k];
+
+      // what would end the wait
+      const flip = $("vdFlip");
+      if (ov.action === "Wait") {
+        flip.hidden = false;
+        flip.textContent = `What would change it: a Buy needs the score at +25 or more, a Sell at \u221225 or less. It sits at ${signed(ov.score)} now.${ov.note ? ` ${ov.note}.` : ""}`;
+      } else flip.hidden = true;
+    }
+
+    // long-run on-chain lean (BTC / ETH): slow value read, not part of the score
+    const ocEl = $("vdOcLean");
+    const cyc = onchain && window.PulseOnchainMetrics ? PulseOnchainMetrics.cycle(onchain) : null;
+    if (ocEl) {
+      ocEl.hidden = !cyc;
+      if (cyc) {
+        const tag = $("vdOcTag");
+        tag.textContent = cyc.label;
+        tag.dataset.tone = cyc.tone === "bull" ? "up" : cyc.tone === "bear" ? "down" : "flat";
+        $("vdOcNote").textContent = cyc.reasons[0] || "";
+      }
     }
 
     for (const li of $("vdParts").children) {
@@ -2172,6 +2304,7 @@
     out.push({ group: "View", label: "Jump to latest bar", keys: "live realtime latest", run: () => chartView.scrollToRealtime() });
     out.push({ group: "View", label: "Show order book", keys: "book depth orderbook panel", run: () => (isMobile() ? setMobileView("book") : setPanelTab("book")) });
     out.push({ group: "View", label: "Show Pulse verdict and signals", keys: "signal verdict insights ai buy sell long short", run: () => (isMobile() ? setMobileView("signal") : setPanelTab("signal")) });
+    if (ONCHAIN_ASSET[state.pair]) out.push({ group: "View", label: "On-chain dashboard: realized price, MVRV and cycle reads", keys: "onchain on-chain realized mvrv nupl cycle value", run: () => openOnchain() });
     for (const it of IN.LIST) {
       const on = inWatch(it.id);
       out.push({

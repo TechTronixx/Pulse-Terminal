@@ -58,6 +58,8 @@
       tenkan: "#4f8cff",
       kijun: "#e5484d",
       chikou: "#9ccc65",
+      rp: "#f7931a",
+      rp70: "#2ec4b6",
       spanA: "rgba(102, 187, 106, 0.85)",
       spanB: "rgba(239, 83, 80, 0.85)",
       cloudUp: "rgba(76, 175, 80, 0.15)",
@@ -86,6 +88,8 @@
       tenkan: "#2962ff",
       kijun: "#b71c1c",
       chikou: "#558b2f",
+      rp: "#d9770b",
+      rp70: "#0f8f84",
       spanA: "rgba(56, 142, 60, 0.85)",
       spanB: "rgba(211, 47, 47, 0.85)",
       cloudUp: "rgba(56, 142, 60, 0.13)",
@@ -456,6 +460,7 @@
     let mcbGroup = null;
     let mcbParams = null;
     let ichiGroup = null;
+    let rpGroup = null;
 
     // ---- helpers ----
     const lineOpts = (color, extra) =>
@@ -544,6 +549,43 @@
       vwap.applyOptions({ visible: !!ind.vwap });
       ema9.applyOptions({ visible: !!ind.ema });
       ema21.applyOptions({ visible: !!ind.ema });
+    }
+
+    // ---- Realized Price overlay (price pane, BTC / ETH) ----
+    function addRp() {
+      if (rpGroup) return;
+      // Orange: realized price, the market's average cost basis. Teal: the 0.7x band
+      // BTC has historically bottomed near after losing realized price.
+      const mk = (color, width) =>
+        chart.addSeries(
+          LWC.LineSeries,
+          lineOpts(color, { lineWidth: width, priceFormat: priceFormat() }),
+          0,
+        );
+      rpGroup = { rp: mk(t.rp, 2), band: mk(t.rp70, 1) };
+      try {
+        rpGroup.rp.setSeriesOrder(1);
+        rpGroup.band.setSeriesOrder(2);
+      } catch (_) {}
+    }
+
+    function removeRp() {
+      if (!rpGroup) return;
+      chart.removeSeries(rpGroup.rp);
+      chart.removeSeries(rpGroup.band);
+      rpGroup = null;
+    }
+
+    function rpSetData(model) {
+      if (!rpGroup) return;
+      const idx = Array.from({ length: model.bars.length }, (_, i) => i);
+      if (model.rp) {
+        rpGroup.rp.setData(idx.map((i) => val(model.bars[i].time, model.rp[i])));
+        rpGroup.band.setData(idx.map((i) => val(model.bars[i].time, model.rp[i] * 0.7)));
+      } else {
+        rpGroup.rp.setData([]);
+        rpGroup.band.setData([]);
+      }
     }
 
     // ---- Ichimoku (price pane) ----
@@ -803,6 +845,7 @@
       ema9.setData(idx.map((i) => val(model.bars[i].time, model.ema9[i])));
       ema21.setData(idx.map((i) => val(model.bars[i].time, model.ema21[i])));
       if (rsiGroup) rsiGroup.line.setData(idx.map((i) => val(model.bars[i].time, model.rsi[i])));
+      rpSetData(model);
       ichiSetData(model);
       if (mcbGroup && model.mcb) {
         const cols = {};
@@ -827,6 +870,10 @@
         ema9.update(val(model.bars[i].time, model.ema9[i]), hist);
         ema21.update(val(model.bars[i].time, model.ema21[i]), hist);
         if (rsiGroup) rsiGroup.line.update(val(model.bars[i].time, model.rsi[i]), hist);
+        if (rpGroup && model.rp) {
+          rpGroup.rp.update(val(model.bars[i].time, model.rp[i]), hist);
+          rpGroup.band.update(val(model.bars[i].time, model.rp[i] * 0.7), hist);
+        }
         if (mcbGroup && model.mcb) {
           const p = mcbPoints(model, i);
           MCB_KEYS.forEach((k) => mcbGroup[k].update(p[k], hist));
@@ -859,6 +906,10 @@
       vwap.applyOptions({ color: t.vwap });
       ema9.applyOptions({ color: t.ema9 });
       ema21.applyOptions({ color: t.ema21 });
+      if (rpGroup) {
+        rpGroup.rp.applyOptions({ color: t.rp });
+        rpGroup.band.applyOptions({ color: t.rp70 });
+      }
       if (ichiGroup) {
         ichiGroup.tenkan.applyOptions({ color: t.tenkan });
         ichiGroup.kijun.applyOptions({ color: t.kijun });
@@ -894,6 +945,7 @@
         precision = p;
         minMove = move;
         [main, vwap, ema9, ema21].forEach((s) => s && s.applyOptions({ priceFormat: priceFormat() }));
+        if (rpGroup) [rpGroup.rp, rpGroup.band].forEach((s) => s.applyOptions({ priceFormat: priceFormat() }));
         if (ichiGroup) ["spanA", "spanB", "tenkan", "kijun", "chikou"].forEach((k) => ichiGroup[k].applyOptions({ priceFormat: priceFormat() }));
       },
       setChartType(type, model) {
@@ -911,6 +963,8 @@
       },
       setIndicators(ind) {
         buildOverlays(ind);
+        if (ind.rp) addRp();
+        else removeRp();
         if (ind.ichi) addIchi();
         else removeIchi();
         if (ind.mcb) addMcb();

@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const newsHandler = require("../api/news.js");
 const sentimentHandler = require("../api/sentiment.js");
+const onchainHandler = require("../api/onchain.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const PORT = Number(process.argv[2]) || 4173;
@@ -17,6 +18,7 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".woff2": "font/woff2",
+  ".woff": "font/woff",
   ".json": "application/json",
   ".md": "text/plain; charset=utf-8",
 };
@@ -26,6 +28,7 @@ http
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname === "/api/news") return newsHandler(req, res);
     if (url.pathname === "/api/sentiment") return sentimentHandler(req, res);
+    if (url.pathname === "/api/onchain") return onchainHandler(req, res);
     let rel = decodeURIComponent(url.pathname);
     if (rel === "/") rel = "/Terminal-main.html";
     const file = path.resolve(ROOT, "." + rel);
