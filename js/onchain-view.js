@@ -4,6 +4,10 @@
 // opts: { theme: "dark" | "light", onClose: fn, load: (asset) => Promise<data> }. Without `load`
 // the view fetches /api/onchain itself and keeps one request per asset for the page session.
 //
+// Layout for a newcomer: a verdict (Cheap / Fair / Expensive) with the strongest reasons in one
+// sentence, then the metrics in three plain-question sections. Each card leads with the value,
+// a verdict chip and the plain read; its chart shades the cheap and expensive zones.
+//
 // Charts plot one point per week (the Mondays the API keeps for old history, plus the latest
 // day) so the time axis has even spacing; the API's newest three years are daily, which would
 // otherwise stretch them across most of the axis.
@@ -12,22 +16,23 @@
 
   const DAY = 86400;
   const ASSETS = { btc: "BTC", eth: "ETH" };
+  const NAMES = { btc: "Bitcoin", eth: "Ether" };
   const FONT = "'Chivo Mono', ui-monospace, Menlo, Consolas, monospace";
   const SVG = "http://www.w3.org/2000/svg";
 
   // Chart ink per theme. Grid, axis and crosshair follow js/chart.js THEMES.
   const PAL = {
     dark: {
-      bg: "#0d0d0d", axis: "#7c7c7c", grid: "rgba(255, 255, 255, 0.035)", border: "#1c1c1c",
+      bg: "#0d0d0d", axis: "#8a8a85", grid: "rgba(255, 255, 255, 0.035)", border: "#1c1c1c",
       cross: "rgba(255, 255, 255, 0.28)", label: "#2a2a2a", rbMix: 0.3,
-      ink: "#d4d4d4", rp: "#f7931a", band: "#2ec4b6", wma: "#c792ea", fast: "#6ea8fe", slow: "#c792ea",
-      bull: "#e8854f", bear: "#f2566f", neutral: "#85857f",
+      ink: "#d4d4d4", rp: "#f7931a", band: "#2ec4b6", wma: "#c792ea",
+      cheap: "#4cc38a", hot: "#f2566f", mid: "#85857f",
     },
     light: {
-      bg: "#fbfbfa", axis: "#7a7a76", grid: "rgba(0, 0, 0, 0.045)", border: "#e7e6e2",
+      bg: "#fbfbfa", axis: "#6b6a65", grid: "rgba(0, 0, 0, 0.045)", border: "#e7e6e2",
       cross: "rgba(0, 0, 0, 0.3)", label: "#1a1a1a", rbMix: 0.34,
-      ink: "#2c2c2c", rp: "#a35500", band: "#08685f", wma: "#8a46c2", fast: "#2a64c4", slow: "#8a46c2",
-      bull: "#b44f19", bear: "#c92a46", neutral: "#6b6a65",
+      ink: "#2c2c2c", rp: "#a35500", band: "#08685f", wma: "#8a46c2",
+      cheap: "#13633e", hot: "#c92a46", mid: "#6b6a65",
     },
   };
   // Rainbow bands, cheapest (blue) to most expensive (red).
@@ -51,26 +56,18 @@
   const x2 = (v) => v.toFixed(2);
   const x3 = (v) => v.toFixed(3);
   const int = (v) => String(Math.round(v));
-  // Coin Metrics hash rate is in TH/s.
-  const HASH_UNITS = ["H/s", "kH/s", "MH/s", "GH/s", "TH/s", "PH/s", "EH/s", "ZH/s"];
-  function hashFmt(v) {
-    let h = v * 1e12;
-    let u = 0;
-    while (h >= 1000 && u < HASH_UNITS.length - 1) {
-      h /= 1000;
-      u++;
-    }
-    return `${h >= 100 ? h.toFixed(0) : h >= 10 ? h.toFixed(1) : h.toFixed(2)} ${HASH_UNITS[u]}`;
-  }
   const fmtDate = (t) =>
     new Date(t * 1000).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
-  const toneAttr = (tone) => (tone === "bull" ? "up" : tone === "bear" ? "down" : "flat");
+  const yearOf = (t) => new Date(t * 1000).getUTCFullYear();
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const alpha = (h, a) => `rgba(${hex(h).join(", ")}, ${a})`;
   const mix = (a, b, t) => {
     const pb = hex(b);
     return "#" + hex(a).map((x, i) => Math.round(x * t + pb[i] * (1 - t)).toString(16).padStart(2, "0")).join("");
   };
+  // Metric tone -> verdict word and chip tone.
+  const VERDICT = { bull: "Cheap", neutral: "Fair", bear: "Expensive" };
+  const chipTone = (tone) => (tone === "bull" ? "cheap" : tone === "bear" ? "hot" : "fair");
 
   // ---------------------------------------------------------------- series per card
   const col = (k) => (d, i) => (d.s[k] && isNum(d.s[k][i]) ? d.s[k][i] : null);
@@ -98,45 +95,130 @@
     return n ? sum / n : null;
   }
 
-  // levels: draw META levels on the first line (they apply to the plotted series).
+  // Card charts. `cheap`: values below it are shaded green; `hot`: values above it are shaded red;
+  // `even`: a neutral reference line. Thresholds follow the META levels in js/onchain.js.
   const CARDS = {
-    rp: { log: true, levels: true, lines: [{ label: "Price / RP", v: ratio("price", "rp"), f: x2 }] },
-    mvrv: { log: true, levels: true, lines: [{ label: "MVRV", v: col("mvrv"), f: x2 }] },
-    // The z-score divides by the spread of all history so far, which is tiny in the first months
-    // (ETH opens at ~2500), so the chart skips the first year after the series starts.
-    mvrvZ: { levels: true, warmDays: 365, lines: [{ label: "Z-score", v: col("mvrvZ"), f: x2 }] },
-    nupl: { levels: true, lines: [{ label: "NUPL", v: col("nupl"), f: x2 }] },
-    sopr: { levels: true, lines: [{ label: "SOPR, 7-day avg", v: soprAvg, f: x3 }] },
-    pi: {
-      log: true,
-      lines: [
-        { label: "111-day avg", c: "fast", v: col("pi111"), f: usd, ax: usdAxis },
-        { label: "2 × 350-day avg", c: "slow", v: col("pi350x2"), f: usd, ax: usdAxis },
-      ],
-    },
-    mayer: { log: true, levels: true, lines: [{ label: "Price / 200-day avg", v: col("mayer"), f: x2 }] },
-    puell: { log: true, levels: true, lines: [{ label: "Puell", v: col("puell"), f: x2 }] },
-    wma200: {
-      log: true,
-      lines: [
-        { label: "Price", v: col("price"), f: usd, ax: usdAxis },
-        { label: "200-week avg", c: "slow", v: col("wma200"), f: usd, ax: usdAxis },
-      ],
-    },
+    rp: { hero: true },
+    mvrv: { label: "MVRV", v: col("mvrv"), f: x2, cheap: 1, hot: 3.5 },
+    mvrvZ: { label: "Z-score", v: col("mvrvZ"), f: x2, cheap: 0, hot: 7 },
+    nupl: { label: "NUPL", v: col("nupl"), f: x2, cheap: 0, hot: 0.75 },
+    mayer: { label: "Price ÷ 200-day average", v: col("mayer"), f: x2, cheap: 0.8, hot: 2.4 },
+    wma200: { label: "Price ÷ 200-week average", v: ratio("price", "wma200"), f: x2, cheap: 1, hot: 3, log: true },
     rainbow: { strip: true },
-    fng: { levels: true, lines: [{ label: "Fear & Greed", v: col("fng"), f: int }] },
-    hash: {
-      log: true,
-      lines: [
-        { label: "30-day avg", c: "fast", v: col("hash30"), f: hashFmt, ax: hashFmt },
-        { label: "60-day avg", c: "slow", v: col("hash60"), f: hashFmt, ax: hashFmt },
-      ],
-    },
-    rhodl: { log: true, levels: true, lines: [{ label: "RHODL", v: col("rhodl"), f: cmp }] },
-    reserveRisk: { log: true, levels: true, lines: [{ label: "Reserve Risk", v: col("reserveRisk"), f: (v) => v.toPrecision(2) }] },
+    pi: { label: "111-day ÷ (2 × 350-day average)", v: ratio("pi111", "pi350x2"), f: x2, hot: 1, hotLabel: "Top signal above 1" },
+    sopr: { label: "7-day average", v: soprAvg, f: x3, cheap: 1, cheapLabel: "Selling at a loss below 1" },
+    rhodl: { label: "RHODL ratio", v: col("rhodl"), f: cmp, cheap: 1000, hot: 10000, log: true },
+    reserveRisk: { label: "Reserve Risk", v: col("reserveRisk"), f: (v) => v.toPrecision(2), cheap: 0.0026, hot: 0.02, log: true },
+    hash: { label: "30-day ÷ 60-day hash rate", v: ratio("hash30", "hash60"), f: x3, even: 1, evenLabel: "Below 1: miners under stress" },
+    puell: { label: "Puell Multiple", v: col("puell"), f: x2, cheap: 0.5, hot: 4 },
+    fng: { label: "Index, 0 to 100", v: col("fng"), f: int, cheap: 25, hot: 75, range: [0, 100], cheapLabel: "Extreme fear below 25", hotLabel: "Extreme greed above 75" },
   };
   // Payload series a metric needs, for finding the reason it is missing.
   const DEPS = { pi: ["pi111", "pi350x2"], hash: ["hash30", "hash60"], rp: ["rp", "price"], wma200: ["wma200", "price"] };
+
+  const SECTIONS = [
+    {
+      title: "Is it cheap right now?",
+      sub: "Today's price against what holders paid and against long-run averages.",
+      keys: ["rp", "mvrv", "mvrvZ", "nupl", "mayer", "wma200", "rainbow", "pi"],
+    },
+    {
+      title: "What are holders and miners doing?",
+      sub: "Whether coins are being sold at a loss, who holds them, and how miners are doing.",
+      keys: ["sopr", "rhodl", "reserveRisk", "hash", "puell"],
+    },
+    {
+      title: "How is the mood?",
+      sub: "How fearful or greedy the crypto crowd feels today.",
+      keys: ["fng"],
+    },
+  ];
+
+  // One line for newcomers under each metric name.
+  const MEANS = {
+    rp: "What all holders paid for their coins, on average",
+    mvrv: "How far price sits above what holders paid",
+    mvrvZ: "MVRV adjusted for how much price usually swings",
+    nupl: "Share of market value that is paper profit",
+    sopr: "Whether coins sold today were sold at a profit",
+    pi: "A moving-average cross that flagged past tops",
+    mayer: "Price compared with its 200-day average",
+    puell: "Miners' daily income against its one-year average",
+    wma200: "Price against its 200-week average, a long-run floor",
+    rainbow: "Price against a long-run trend curve",
+    fng: "Crowd mood across crypto, from 0 to 100",
+    hash: "Whether miners are switching machines off or on",
+    rhodl: "Whether long-term holders or recent buyers hold coins",
+    reserveRisk: "Holder confidence weighed against today's price",
+  };
+
+  // Plain clauses for the verdict sentence, one per metric read.
+  function priceOver(d, key) {
+    const L = M().latest(d, key);
+    const p = L ? col("price")(d, L.i) : null;
+    return p !== null && L.v ? p / L.v : null;
+  }
+  const PHRASE = {
+    rp(r, d) {
+      const q = priceOver(d, "rp");
+      if (q === null) return null;
+      if (q < 0.7) return "price is far below what holders paid on average";
+      if (q < 1) return "price is below what holders paid on average";
+      if (q < 1.5) return "price is close to what holders paid on average";
+      return q < 2.4 ? "price is well above what holders paid on average" : "price is far above what holders paid on average";
+    },
+    mvrv: (r) =>
+      r.value < 1 ? "the average holder is at a loss"
+        : r.value < 2.4 ? "the average holder is only modestly in profit"
+        : r.value < 3.5 ? "the average holder sits on a large profit"
+        : "holder profits are at levels seen at past tops",
+    mvrvZ: (r) =>
+      r.value < 0 ? "market value is under what holders paid, as at past lows"
+        : r.value < 3 ? "valuation is far from past top levels"
+        : r.value < 7 ? "valuation is high"
+        : "valuation is at past top levels",
+    nupl: (r) =>
+      r.value < 0 ? "the market as a whole is at a paper loss"
+        : r.value < 0.25 ? "paper profits are small, as early in past cycles"
+        : r.value < 0.5 ? "paper profits are moderate"
+        : r.value < 0.75 ? "paper profits are large, as late in past cycles"
+        : "paper profits are at euphoric levels",
+    sopr: (r) => (r.value < 1 ? "coins moved this week sold at a loss" : "coins moved this week sold at a profit"),
+    pi: (r) => (r.value < 0.9 ? "the Pi Cycle top signal is far off" : r.value < 1 ? "the Pi Cycle top signal is close" : "the Pi Cycle top signal has fired"),
+    mayer: (r) =>
+      r.value < 0.8 ? "price is well under its 200-day average"
+        : r.value < 1 ? "price is under its 200-day average"
+        : r.value < 2.4 ? "price is above its 200-day average"
+        : "price is far above its 200-day average",
+    puell: (r) =>
+      r.value < 0.5 ? "miners earn far less than usual"
+        : r.value < 1 ? "miners earn less than usual"
+        : r.value < 4 ? "miners earn more than usual"
+        : "miners earn at levels seen near past tops",
+    wma200(r, d) {
+      const q = priceOver(d, "wma200");
+      if (q === null) return null;
+      if (q < 1) return "price is below its 200-week average, which is rare";
+      if (q < 1.5) return "price is near its 200-week average";
+      return q < 3 ? "price is above its 200-week average" : "price is far above its 200-week average";
+    },
+    rainbow: (r) => `price is in the "${r.zone}" band of its long-run trend`,
+    fng: (r) => `the crowd mood is ${r.zone.toLowerCase()}`,
+    hash: (r) =>
+      r.zone === "Miner capitulation" ? "miners are under stress"
+        : r.zone === "Buy signal" ? "miners just recovered from a stress period"
+        : "miners are healthy",
+    rhodl: (r) =>
+      r.tone === "bull" ? "long-term holders hold most coins" : r.tone === "bear" ? "recent buyers hold a large share of coins" : "the holder mix is mid-cycle",
+    reserveRisk: (r) =>
+      r.tone === "bull" ? "long-term holders are confident while price is low" : r.tone === "bear" ? "holder confidence is low for this price" : "holder confidence is normal",
+  };
+  // Metrics that say nearly the same thing; the verdict sentence uses one per group.
+  const GROUP = {
+    rp: "cost", mvrv: "cost", mvrvZ: "cost", nupl: "cost",
+    mayer: "trend", wma200: "trend", rainbow: "trend", pi: "trend",
+    puell: "miners", hash: "miners", sopr: "holders", rhodl: "holders", reserveRisk: "holders", fng: "mood",
+  };
 
   // ---------------------------------------------------------------- state
   const st = {
@@ -200,9 +282,10 @@
     s.appendChild(u);
     return s;
   }
-  function tag(text, tone) {
-    const t = el("span", "tag oc-tag", text);
+  function chip(text, tone, tip) {
+    const t = el("span", "oc-chip", text);
     t.dataset.tone = tone;
+    if (tip) t.dataset.tip = tip;
     return t;
   }
   function legendItem(label, colorVar) {
@@ -212,7 +295,6 @@
     it.append(el("span", "oc-lg-k", label), v);
     return { it, v };
   }
-  const lineVar = (c) => `--oc-${c || "ink"}`;
 
   // ---------------------------------------------------------------- charts
   function themeOpts(p) {
@@ -233,13 +315,13 @@
     const L = global.LightweightCharts;
     const o = themeOpts(p);
     o.autoSize = true;
-    Object.assign(o.layout, { fontSize: small ? 10 : 11, fontFamily: FONT, attributionLogo: false });
-    o.crosshair.mode = L.CrosshairMode.Normal;
+    Object.assign(o.layout, { fontSize: 11, fontFamily: FONT, attributionLogo: false });
+    o.crosshair.mode = L.CrosshairMode.Magnet;
     Object.assign(o.crosshair.vertLine, { width: 1, style: L.LineStyle.Dashed });
     Object.assign(o.crosshair.horzLine, { width: 1, style: L.LineStyle.Dashed });
     Object.assign(o.rightPriceScale, {
       mode: log ? L.PriceScaleMode.Logarithmic : L.PriceScaleMode.Normal,
-      scaleMargins: { top: small ? 0.24 : 0.14, bottom: 0.06 },
+      scaleMargins: small ? { top: 0.12, bottom: 0.1 } : { top: 0.14, bottom: 0.06 },
     });
     Object.assign(o.timeScale, {
       timeVisible: false,
@@ -248,6 +330,13 @@
       fixLeftEdge: true,
       lockVisibleTimeRangeOnResize: true,
     });
+    if (small) {
+      // Thin frame: no grid, no borders, no horizontal crosshair; the zones carry the structure.
+      o.grid = { vertLines: { visible: false }, horzLines: { visible: false } };
+      o.rightPriceScale.borderVisible = false;
+      o.timeScale.borderVisible = false;
+      Object.assign(o.crosshair.horzLine, { visible: false, labelVisible: false });
+    }
     o.localization = { timeFormatter: fmtDate };
     // Wheel scrolls the page; drag pans, the price axis drags to scale, pinch zooms.
     o.handleScroll = { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false };
@@ -267,6 +356,98 @@
       if (ctx.T[j] >= from) out.push({ time: ctx.T[j], value: v });
     }
     return out;
+  }
+
+  // Series primitive that paints under the lines with `draw(scope, chart, series)`.
+  function underlay(draw) {
+    let chart = null;
+    let series = null;
+    const view = {
+      zOrder: () => "bottom",
+      renderer: () => ({
+        draw(target) {
+          if (series) target.useBitmapCoordinateSpace((scope) => draw(scope, chart, series));
+        },
+      }),
+    };
+    return {
+      attached(p) {
+        chart = p.chart;
+        series = p.series;
+      },
+      detached() {
+        chart = series = null;
+      },
+      paneViews: () => [view],
+      updateAllViews() {},
+    };
+  }
+
+  // Cheap zone (below `cheap`) in green, hot zone (above `hot`) in red. The key under the chart
+  // names them. Colors are read at draw time, so a theme change only needs the chart to repaint.
+  function zones(spec) {
+    return underlay(({ context: c, bitmapSize: size, verticalPixelRatio: vr }, chart, series) => {
+      const p = PAL[st.theme];
+      const H = size.height;
+      const y = (v) => {
+        const k = series.priceToCoordinate(v);
+        return k === null ? null : Math.max(0, Math.min(H, k * vr));
+      };
+      if (isNum(spec.cheap)) {
+        const y0 = y(spec.cheap);
+        if (y0 !== null) {
+          c.fillStyle = alpha(p.cheap, st.theme === "dark" ? 0.14 : 0.12);
+          c.fillRect(0, y0, size.width, H - y0);
+        }
+      }
+      if (isNum(spec.hot)) {
+        const y1 = y(spec.hot);
+        if (y1 !== null) {
+          c.fillStyle = alpha(p.hot, st.theme === "dark" ? 0.12 : 0.09);
+          c.fillRect(0, 0, size.width, y1);
+        }
+      }
+    });
+  }
+
+  function zoneKey(spec) {
+    const row = el("p", "oc-zkey");
+    const item = (tone, text) => {
+      const it = el("span", "oc-zk");
+      it.dataset.tone = tone;
+      it.append(el("span", "oc-zk-sw"), document.createTextNode(text));
+      row.append(it);
+    };
+    if (isNum(spec.cheap)) item("cheap", spec.cheapLabel || `Cheap below ${spec.f(spec.cheap)}`);
+    if (isNum(spec.hot)) item("hot", spec.hotLabel || `Expensive above ${spec.f(spec.hot)}`);
+    if (isNum(spec.even)) item("mid", spec.evenLabel);
+    return row;
+  }
+
+  // Shaded area between two price paths given per plotted week: [{ time, a, b }].
+  function between(items, colorKey, a) {
+    return underlay(({ context: c, horizontalPixelRatio: hr, verticalPixelRatio: vr }, chart, series) => {
+      if (!items.length) return;
+      const ts = chart.timeScale();
+      const top = [];
+      const bot = [];
+      for (const it of items) {
+        const x = ts.timeToCoordinate(it.time);
+        const ya = series.priceToCoordinate(it.a);
+        const yb = series.priceToCoordinate(it.b);
+        if (x === null || ya === null || yb === null) continue;
+        top.push([x * hr, ya * vr]);
+        bot.push([x * hr, yb * vr]);
+      }
+      if (top.length < 2) return;
+      c.beginPath();
+      c.moveTo(top[0][0], top[0][1]);
+      for (let k = 1; k < top.length; k++) c.lineTo(top[k][0], top[k][1]);
+      for (let k = bot.length - 1; k >= 0; k--) c.lineTo(bot[k][0], bot[k][1]);
+      c.closePath();
+      c.fillStyle = alpha(PAL[st.theme][colorKey], a);
+      c.fill();
+    });
   }
 
   function register(item) {
@@ -340,16 +521,21 @@
     const sRp = hasRp ? line(p0.rp, 2, true) : null;
     const sPrice = line(p0.ink, 2, true);
     if (sWma) sWma.setData(points(ctx, (i) => wmav(d, i), true));
-    if (sBand) sBand.setData(points(ctx, (i) => (rpv(d, i) === null ? null : 0.7 * rpv(d, i)), true));
-    if (sRp) sRp.setData(points(ctx, (i) => rpv(d, i), true));
+    if (hasRp) {
+      const rpPts = points(ctx, (i) => rpv(d, i), true);
+      sBand.setData(rpPts.map((q) => ({ time: q.time, value: 0.7 * q.value })));
+      sRp.setData(rpPts);
+      // The zone between realized price and its 0.7× band, where past cycle lows formed.
+      sRp.attachPrimitive(between(rpPts.map((q) => ({ time: q.time, a: q.value, b: 0.7 * q.value })), "band", 0.16));
+    }
     sPrice.setData(points(ctx, (i) => price(d, i), true));
 
     // Legend: latest values, or the hovered week's.
     const date = el("span", "oc-lg-date num");
     const lP = legendItem("Price", "--oc-ink");
-    const lR = legendItem("Realized", "--oc-rp");
-    const lB = legendItem("0.7× RP", "--oc-band");
-    const lW = legendItem("200W MA", "--oc-wma");
+    const lR = legendItem("Realized price", "--oc-rp");
+    const lB = legendItem("0.7× band", "--oc-band");
+    const lW = legendItem("200-week avg", "--oc-wma");
     const lRb = legendItem("Band", null);
     lRb.it.classList.add("oc-lg-band");
     const dist = el("span", "oc-lg-dist num");
@@ -377,7 +563,7 @@
       }
       if (pv !== null && rv) {
         const r = pv / rv;
-        dist.textContent = `${Math.abs(Math.round((r - 1) * 100))}% ${r < 1 ? "below" : "above"} realized price`;
+        dist.textContent = `Price is ${Math.abs(Math.round((r - 1) * 100))}% ${r < 1 ? "below" : "above"} realized price`;
       } else dist.textContent = "";
     }
     legendAt(last, false);
@@ -415,105 +601,143 @@
     });
   }
 
-  function cardChart(ctx, box, lg, key, spec) {
+  function cardChart(ctx, box, readout, spec) {
     const L = global.LightweightCharts;
     const { d, idx } = ctx;
     const p0 = PAL[st.theme];
     const chart = L.createChart(box, chartOpts(p0, spec.log, true));
-    const two = spec.lines.length > 1;
-    const series = spec.lines.map((ln) => {
-      const s = chart.addSeries(L.LineSeries, {
-        color: p0[ln.c || "ink"],
-        lineWidth: two ? 1 : 2,
-        priceLineVisible: false,
-        lastValueVisible: false,
-        crosshairMarkerRadius: 3,
-        priceFormat: pf(ln.ax || cmp),
-      });
-      s.setData(points(ctx, (i) => ln.v(d, i), spec.log, spec.warmDays));
-      return s;
+    // Keep both thresholds in view so the zones always show, whatever the data range.
+    const marks = [spec.cheap, spec.hot, spec.even].filter(isNum);
+    const s = chart.addSeries(L.LineSeries, {
+      color: p0.ink,
+      lineWidth: 2,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerRadius: 3,
+      priceFormat: pf(spec.f),
+      autoscaleInfoProvider: (orig) => {
+        if (spec.range) return { priceRange: { minValue: spec.range[0], maxValue: spec.range[1] } };
+        const r = orig();
+        if (!r || !r.priceRange) return r;
+        const lo = Math.min(r.priceRange.minValue, ...marks);
+        const hi = Math.max(r.priceRange.maxValue, ...marks);
+        return { priceRange: { minValue: lo, maxValue: hi }, margins: r.margins };
+      },
     });
-    const levels = [];
-    if (spec.levels) {
-      for (const lv of M().META[key].levels || []) {
-        if (spec.log && lv.v <= 0) continue;
-        const pl = series[0].createPriceLine({
-          price: lv.v,
-          color: alpha(p0[lv.tone], 0.55),
-          lineWidth: 1,
-          lineStyle: L.LineStyle.Dashed,
-          axisLabelVisible: false,
-          title: "",
-        });
-        levels.push({ pl, tone: lv.tone });
-      }
-    }
+    // The first two years of each series (thin 2010-2011 trading, a z-score with almost no history)
+    // swing far outside later cycles and would flatten the chart, so card charts start after them.
+    const pts = points(ctx, (i) => spec.v(d, i), spec.log, 730);
+    s.setData(pts);
+    s.attachPrimitive(zones(spec));
+    const lines = [];
+    const addLine = (v, key) => {
+      if (!isNum(v)) return;
+      const pl = s.createPriceLine({ price: v, color: alpha(p0[key], 0.75), lineWidth: 1, lineStyle: L.LineStyle.Dashed, axisLabelVisible: false, title: "" });
+      lines.push({ pl, key });
+    };
+    addLine(spec.cheap, "cheap");
+    addLine(spec.hot, "hot");
+    addLine(spec.even, "mid");
 
-    const date = el("span", "oc-lg-date num");
-    const items = spec.lines.map((ln) => legendItem(ln.label, lineVar(ln.c)));
-    lg.append(date, ...items.map((x) => x.it));
-    const last = idx.length - 1;
-    function legendAt(j, hovering) {
-      const i = idx[j];
-      date.hidden = !hovering;
-      date.textContent = hovering ? fmtDate(d.t[i]) : "";
-      spec.lines.forEach((ln, n) => {
-        const v = ln.v(d, i);
-        items[n].v.textContent = v === null ? "\u2013" : ln.f(v);
-      });
-    }
-    legendAt(last, false);
+    const idle = pts.length ? `Weekly, ${yearOf(pts[0].time)} to now` : "";
+    readout.textContent = idle;
     chart.subscribeCrosshairMove((param) => {
       const j = param && param.time !== undefined ? ctx.tj.get(param.time) : undefined;
-      legendAt(j === undefined ? last : j, j !== undefined);
+      const v = j === undefined ? null : spec.v(d, idx[j]);
+      readout.textContent = v === null ? idle : `${fmtDate(d.t[idx[j]])}: ${spec.f(v)}`;
     });
 
     register({
       chart,
       recolor(p) {
         chart.applyOptions(themeOpts(p));
-        spec.lines.forEach((ln, n) => series[n].applyOptions({ color: p[ln.c || "ink"] }));
-        for (const { pl, tone } of levels) pl.applyOptions({ color: alpha(p[tone], 0.55) });
+        chart.applyOptions({ grid: { vertLines: { visible: false }, horzLines: { visible: false } } });
+        s.applyOptions({ color: p.ink });
+        for (const { pl, key } of lines) pl.applyOptions({ color: alpha(p[key], 0.75) });
       },
     });
   }
 
-  // ---------------------------------------------------------------- sections
-  function summaryPanel(ctx, reads) {
+  // ---------------------------------------------------------------- verdict
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function joinAnd(parts) {
+    if (parts.length < 2) return parts.join("");
+    return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  }
+
+  // The strongest reads on the verdict's side, one per group, as plain clauses.
+  function reasonClauses(d, reads, sign, max) {
+    const W = M().WEIGHTS;
+    const pulls = Object.keys(reads)
+      .filter((k) => reads[k] && PHRASE[k])
+      .map((k) => ({ k, pull: (W[k] || 0) * reads[k].score }))
+      .filter((p) => p.pull !== 0 && (sign === 0 || Math.sign(p.pull) === sign))
+      .sort((a, b) => Math.abs(b.pull) - Math.abs(a.pull));
+    const seen = new Set();
+    const out = [];
+    for (const p of pulls) {
+      if (out.length >= max || seen.has(GROUP[p.k])) continue;
+      const text = PHRASE[p.k](reads[p.k], d);
+      if (!text) continue;
+      seen.add(GROUP[p.k]);
+      out.push(text);
+    }
+    return out;
+  }
+
+  function verdictPanel(ctx, reads) {
     const { d } = ctx;
     const c = M().cycle(d);
     const keys = Object.keys(M().META).filter((k) => M().META[k].assets.includes(d.asset));
     const n = keys.filter((k) => reads[k]).length;
-    const tone = toneAttr(c.tone);
+    const name = NAMES[d.asset];
+    const word = c.score >= 0.2 ? "Cheap" : c.score <= -0.2 ? "Expensive" : "Fair";
+    const tone = word === "Cheap" ? "cheap" : word === "Expensive" ? "hot" : "fair";
+    const strong = Math.abs(c.score) >= 0.5;
 
-    const node = el("section", "oc-panel oc-summary");
-    node.setAttribute("aria-label", "Cycle read");
-    const hero = el("div", "oc-cycle");
-    hero.dataset.tone = tone;
-    const label = el("h3", "oc-cycle-label", c.label);
-    const side = el("div", "oc-cycle-side");
-    const score = el("span", "oc-cycle-score num", `${c.score > 0 ? "+" : ""}${c.score.toFixed(2)}`);
-    score.dataset.tip = "Weighted average of the on-chain reads, from -1 (overheated) to +1 (deep value). It moves over months.";
-    side.append(el("span", "oc-cycle-cap", "Cycle score"), score);
-    hero.append(label, side);
+    let sentence;
+    if (word === "Fair") {
+      const up = reasonClauses(d, reads, 1, 1);
+      const down = reasonClauses(d, reads, -1, 1);
+      const parts = [...up, ...down];
+      sentence = `${name} looks fairly priced${parts.length ? `: ${up.length && down.length ? `${up[0]}, but ${down[0]}` : parts[0]}` : ""}.`;
+    } else {
+      const sign = word === "Cheap" ? 1 : -1;
+      const why = reasonClauses(d, reads, sign, 3);
+      const how = strong ? "clearly" : "somewhat";
+      sentence = `${name} looks ${how} ${word.toLowerCase()}${why.length ? `: ${joinAnd(why)}` : ""}.`;
+    }
 
+    const node = el("section", "oc-verdict");
+    node.dataset.tone = tone;
+    node.setAttribute("aria-label", "Verdict");
+    const main = el("div", "oc-v-main");
+    const q = el("p", "oc-v-q", `Is ${name} cheap or expensive right now?`);
+    const w = el("h3", "oc-v-word", word);
+    const why = el("p", "oc-v-why", sentence);
+    main.append(q, w, why);
+
+    const side = el("div", "oc-v-side");
     const scale = el("div", "oc-scale");
-    scale.setAttribute("aria-hidden", "true");
+    scale.setAttribute("role", "img");
+    scale.setAttribute("aria-label", `Score ${c.score.toFixed(2)} on a scale from -1, expensive, to +1, cheap`);
     const mark = el("span", "oc-scale-mark");
     mark.style.left = `${((c.score + 1) / 2) * 100}%`;
-    scale.append(el("span", "oc-scale-zone oc-scale-bear"), el("span", "oc-scale-zone oc-scale-bull"), mark);
+    scale.append(mark);
     const legend = el("div", "oc-scale-legend");
     legend.setAttribute("aria-hidden", "true");
-    legend.append(el("span", null, "Overheated"), el("span", null, "Neutral"), el("span", null, "Accumulate"));
-
-    const why = el("ul", "oc-why");
-    for (const r of c.reasons) why.append(el("li", null, r));
-    const basis = el("p", "oc-basis", `Based on ${n} of ${keys.length} reads.`);
+    legend.append(el("span", "oc-sl-hot", "Expensive"), el("span", null, "Fair"), el("span", "oc-sl-cheap", "Cheap"));
+    const score = el("p", "oc-v-score");
+    const num = el("span", "num", `${c.score > 0 ? "+" : ""}${c.score.toFixed(2)}`);
+    score.append(document.createTextNode("Score "), num, document.createTextNode(` from \u22121 to +1, based on ${n} of ${keys.length} reads.`));
+    score.dataset.tip = "A weighted average of every read below: +1 means every read says cheap, \u22121 means every read says expensive. It moves over months, not days.";
     const fine = el("p", "oc-fine", "On-chain readings describe long-run value, not short-term timing. Not financial advice.");
-    node.append(hero, scale, legend, why, basis, fine);
+    side.append(scale, legend, score, fine);
+    node.append(main, side);
     return node;
   }
 
+  // ---------------------------------------------------------------- cards
   function toggleBtn(name, label, colorVar) {
     const b = el("button", "oc-toggle");
     b.type = "button";
@@ -524,31 +748,6 @@
     if (colorVar) sw.style.setProperty("--c", `var(${colorVar})`);
     b.append(sw, document.createTextNode(label));
     return b;
-  }
-
-  function heroPanel(ctx) {
-    const { d } = ctx;
-    const node = el("section", "oc-panel oc-hero");
-    node.setAttribute("aria-label", "Realized Price chart");
-    const head = el("div", "oc-hero-head");
-    const ttl = el("div", "oc-hero-ttl");
-    ttl.append(el("h3", "oc-h", "Realized Price"), el("p", "oc-sub", "Price against the average cost basis of all coins. Log scale, weekly."));
-    const tools = el("div", "oc-tools");
-    if (d.s.wma200) tools.append(toggleBtn("wma", "200W MA", "--oc-wma"));
-    if (d.rainbow) tools.append(toggleBtn("rainbow", "Rainbow", null));
-    const fit = el("button", "icon-btn oc-fit");
-    fit.type = "button";
-    fit.dataset.fit = "";
-    fit.setAttribute("aria-label", "Show full history");
-    fit.dataset.tip = "Show full history";
-    fit.append(icon("i-fit"));
-    tools.append(fit);
-    head.append(ttl, tools);
-    const box = el("div", "oc-hero-chart");
-    const lg = el("div", "oc-legend oc-legend-hero");
-    box.append(lg);
-    node.append(head, box);
-    return { node, mount: () => heroChart(ctx, box, lg) };
   }
 
   function missingReason(d, key) {
@@ -571,21 +770,6 @@
     return b;
   }
 
-  function levelKey(meta, spec) {
-    if (spec.strip || !meta.levels || !meta.levels.length) return null;
-    const row = el("p", "oc-levels");
-    const k = el("span", "oc-levels-k", spec.levels ? "Levels" : "Ratio levels");
-    if (!spec.levels && meta.levelsOn) k.dataset.tip = `Levels apply to ${meta.levelsOn}.`;
-    row.append(k);
-    for (const lv of meta.levels) {
-      const s = el("span", "oc-lv num", cmp(lv.v));
-      s.dataset.tone = toneAttr(lv.tone);
-      s.dataset.tip = lv.label;
-      row.append(s);
-    }
-    return row;
-  }
-
   function rainbowStrip(d) {
     const L = M().latest(d, "price");
     const bands = L && M().rainbowAt(d, L.i);
@@ -605,10 +789,21 @@
     });
     const ends = el("div", "oc-rb-ends");
     ends.setAttribute("aria-hidden", "true");
-    ends.append(el("span", null, bands[0].name), el("span", null, bands[bands.length - 1].name));
-    const note = el("p", "oc-rb-note num", `${bands[k].name}: ${usd(bands[k].lo)} to ${usd(bands[k].hi)} today`);
+    ends.append(el("span", "oc-sl-cheap", `Cheap: ${bands[0].name}`), el("span", "oc-sl-hot", `${bands[bands.length - 1].name}`));
+    const note = el("p", "oc-rb-note");
+    note.append(document.createTextNode(`Today's "${bands[k].name}" band runs from `), el("span", "num", usd(bands[k].lo)), document.createTextNode(" to "), el("span", "num", usd(bands[k].hi)), document.createTextNode("."));
     wrap.append(bar, ends, note);
     return wrap;
+  }
+
+  function cardHead(meta, key, chipEl) {
+    const head = el("div", "oc-card-head");
+    const ttl = el("div", "oc-card-ttl");
+    const nameRow = el("div", "oc-card-name-row");
+    nameRow.append(el("h4", "oc-card-name", meta.name), helpBtn(meta));
+    ttl.append(nameRow, el("p", "oc-card-means", MEANS[key] || ""));
+    head.append(ttl, chipEl);
+    return head;
   }
 
   function card(ctx, key, r) {
@@ -617,45 +812,73 @@
     const spec = CARDS[key] || {};
     const node = el("article", "oc-card");
     node.dataset.key = key;
-    const head = el("div", "oc-card-head");
-    head.append(el("h4", "oc-card-name", meta.name), helpBtn(meta));
-    const foot = el("p", "oc-card-foot", `Source: ${(d.sources && d.sources[key]) || meta.source}`);
     if (!r) {
       node.dataset.state = "missing";
-      head.append(tag("Not available", "flat"));
-      node.append(head, el("p", "oc-card-text", missingReason(d, key)));
+      node.append(cardHead(meta, key, chip("Not available", "off")), el("p", "oc-card-text", missingReason(d, key)));
       return { node, mount() {} };
     }
-    const zone = key === "rainbow" ? (r.tone === "bull" ? "Cheap" : r.tone === "bear" ? "Expensive" : "Middle") : r.zone;
-    head.append(tag(zone, toneAttr(r.tone)));
-    node.append(head, el("p", "oc-card-value num", r.display), el("p", "oc-card-text", r.text));
+    const verdict = VERDICT[r.tone] || "Fair";
+    node.append(cardHead(meta, key, chip(verdict, chipTone(r.tone), `Reading: ${r.zone}`)));
+    const valRow = el("div", "oc-card-value-row");
+    valRow.append(el("p", "oc-card-value num", r.display));
+    if (r.zone !== r.display) valRow.append(el("span", "oc-card-zone", r.zone));
+    node.append(valRow, el("p", "oc-card-text", r.text));
+
     let mount = () => {};
-    if (spec.strip) {
-      const strip = rainbowStrip(d);
-      if (strip) node.append(strip);
-    } else if (spec.lines) {
-      const box = el("div", "oc-card-chart");
+    if (spec.hero) {
+      node.classList.add("oc-card-hero");
+      const tools = el("div", "oc-tools");
+      if (d.s.wma200) tools.append(toggleBtn("wma", "200-week avg", "--oc-wma"));
+      if (d.rainbow) tools.append(toggleBtn("rainbow", "Rainbow bands", null));
+      const fit = el("button", "icon-btn oc-fit");
+      fit.type = "button";
+      fit.dataset.fit = "";
+      fit.setAttribute("aria-label", "Show full history");
+      fit.dataset.tip = "Show full history";
+      fit.append(icon("i-fit"));
+      tools.append(fit);
+      const how = el(
+        "p",
+        "oc-hero-how",
+        "The orange line is what holders paid on average. The shaded teal zone below it, down to 0.7\u00d7, is where the deepest past lows formed. Price near or inside that zone has been a cheap time to buy."
+      );
+      const bar = el("div", "oc-hero-bar");
+      bar.append(how, tools);
+      const box = el("div", "oc-hero-chart");
       const lg = el("div", "oc-legend");
       box.append(lg);
-      node.append(box);
-      mount = () => cardChart(ctx, box, lg, key, spec);
+      node.append(bar, box);
+      mount = () => heroChart(ctx, box, lg);
+    } else if (spec.strip) {
+      const strip = rainbowStrip(d);
+      if (strip) node.append(strip);
+    } else if (spec.v) {
+      const wrap = el("div", "oc-spark");
+      const capRow = el("div", "oc-spark-cap");
+      const readout = el("span", "oc-spark-read num");
+      capRow.append(el("span", "oc-spark-label", spec.label), readout);
+      const box = el("div", "oc-spark-chart");
+      wrap.append(capRow, box, zoneKey(spec));
+      node.append(wrap);
+      mount = () => cardChart(ctx, box, readout, spec);
     }
-    const lk = levelKey(meta, spec);
-    if (lk) node.append(lk);
-    node.append(foot);
+    node.append(el("p", "oc-card-foot", `Source: ${(d.sources && d.sources[key]) || meta.source}`));
     return { node, mount };
   }
 
-  function gridSection(ctx, reads) {
+  function section(ctx, reads, sec, n) {
     const { d } = ctx;
-    const keys = Object.keys(M().META);
+    const keys = sec.keys.filter((k) => M().META[k]);
     const ok = keys.filter((k) => reads[k]);
     const off = keys.filter((k) => !reads[k]);
-    const node = el("section", "oc-metrics");
-    node.setAttribute("aria-label", "Metrics");
-    const head = el("div", "oc-metrics-head");
+    const node = el("section", "oc-sec");
+    const id = `oc-sec-${n}`;
+    node.setAttribute("aria-labelledby", id);
+    const head = el("div", "oc-sec-head");
+    const h = el("h3", "oc-sec-title", sec.title);
+    h.id = id;
     const applies = keys.filter((k) => M().META[k].assets.includes(d.asset)).length;
-    head.append(el("h3", "oc-h", "Metrics"), el("span", "oc-count num", `${ok.length} of ${applies} available`));
+    head.append(h, el("p", "oc-sec-sub", sec.sub), el("p", "oc-sec-count", `${ok.length} of ${applies} reads available`));
     const grid = el("div", "oc-grid");
     const cards = [...ok, ...off].map((k) => card(ctx, k, reads[k]));
     for (const c of cards) grid.append(c.node);
@@ -703,13 +926,9 @@
     const src = [...new Set(Object.values(d.sources || {}))].join(", ");
     st.updated.dataset.tip = `Daily data${src ? ` from ${src}` : ""}. Charts plot one point per week.`;
 
-    const top = el("div", "oc-top");
-    const hero = heroPanel(ctx);
-    top.append(summaryPanel(ctx, reads), hero.node);
-    const grid = gridSection(ctx, reads);
-    st.main.replaceChildren(top, grid.node);
-    hero.mount();
-    grid.mount();
+    const secs = SECTIONS.map((s, n) => section(ctx, reads, s, n));
+    st.main.replaceChildren(verdictPanel(ctx, reads), ...secs.map((s) => s.node));
+    for (const s of secs) s.mount();
   }
 
   function load() {
@@ -736,7 +955,7 @@
   // ---------------------------------------------------------------- shell
   function applyThemeVars() {
     const p = PAL[st.theme];
-    for (const k of ["ink", "rp", "band", "wma", "fast", "slow"]) st.root.style.setProperty(`--oc-${k}`, p[k]);
+    for (const k of ["ink", "rp", "band", "wma"]) st.root.style.setProperty(`--oc-${k}`, p[k]);
   }
 
   function syncAssetSeg() {
