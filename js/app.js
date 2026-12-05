@@ -550,6 +550,7 @@
     renderLegendMeta();
     const oc = $("onchainBtn");
     if (oc) oc.hidden = !ONCHAIN_ASSET[state.pair];
+    if (symInfoOpen()) renderSymInfo();
   }
 
   function renderLegendMeta() {
@@ -644,6 +645,7 @@
       chip.textContent = fmtPct(pct);
       chip.dataset.dir = pct >= 0 ? "up" : "down";
     }
+    renderSymInfoLive();
   }
 
   function renderTicker(tk) {
@@ -659,6 +661,99 @@
     $("st-qvol").textContent = "$" + fmtCompact(tk.quoteVolume);
     updateQuote();
   }
+
+  // ---------------------------------------------------------------- symbol info card
+  const symInfoEl = $("symInfo");
+  const symInfoBtn = $("symInfoBtn");
+  const avgVolCache = new Map(); // pair -> { avg, at }
+  let symInfoAt = 0;
+
+  function symInfoOpen() {
+    return !symInfoEl.hidden;
+  }
+
+  function closeSymInfo() {
+    symInfoEl.hidden = true;
+    symInfoBtn.setAttribute("aria-expanded", "false");
+  }
+
+  function openSymInfo() {
+    symInfoAt = 0;
+    renderSymInfo();
+    symInfoEl.hidden = false;
+    symInfoBtn.setAttribute("aria-expanded", "true");
+  }
+
+  function renderSymInfo() {
+    const it = inst();
+    $("siIcon").src = it.icon;
+    $("siSymbol").textContent = it.symbol;
+    $("siName").textContent = `${it.name} / TetherUS`;
+    $("siMeta").textContent = it.venue === "spot" ? "Spot \u00b7 Crypto" : `Perpetual \u00b7 ${it.kind}`;
+    $("siLink").href =
+      it.venue === "spot" ? `https://www.binance.com/en/trade/${it.id}_USDT` : `https://www.binance.com/en/futures/${it.symbol}`;
+    $("siAvg").textContent = "\u2013";
+    $("siBar").style.width = "0%";
+    $("siChange").textContent = "\u2013";
+    $("siChange").dataset.dir = "";
+    renderSymInfoLive();
+    loadAvgVolume();
+  }
+
+  function renderSymInfoLive(force) {
+    if (symInfoEl.hidden) return;
+    const now = Date.now();
+    if (!force && now - symInfoAt < 500) return;
+    symInfoAt = now;
+    const bars = model.bars;
+    if (bars.length) $("siPrice").textContent = fmtPrice(bars[bars.length - 1].close);
+    const tk = lastTicker;
+    if (!tk) return;
+    $("siVol").textContent = fmtCompact(tk.volume);
+    const cached = avgVolCache.get(state.pair);
+    const avg = cached ? cached.avg : null;
+    $("siAvg").textContent = avg === null ? "\u2013" : fmtCompact(avg);
+    const rel = avg && tk.volume ? Math.min(100, (tk.volume / avg) * 100) : 0;
+    $("siBar").style.width = `${rel.toFixed(1)}%`;
+    if (tk.open) {
+      const pct = ((bars.length ? bars[bars.length - 1].close : tk.open) - tk.open) / tk.open * 100;
+      const chip = $("siChange");
+      chip.textContent = fmtPct(pct);
+      chip.dataset.dir = pct >= 0 ? "up" : "down";
+    }
+  }
+
+  async function loadAvgVolume() {
+    const pair = state.pair;
+    const hit = avgVolCache.get(pair);
+    const now = Date.now();
+    if (hit && now - hit.at < 3600e3) return;
+    const it = IN.get(pair);
+    try {
+      const end = Math.floor(now / 1000);
+      const bars = await PulseFeed.fetchKlines(it, "1d", (end - 30 * 86400) * 1000, end * 1000);
+      if (!bars.length) return;
+      const avg = bars.reduce((s, b) => s + b.volume, 0) / bars.length;
+      avgVolCache.set(pair, { avg, at: Date.now() });
+      if (state.pair === pair) renderSymInfoLive(true);
+    } catch (e) {
+      console.warn("[avgvol]", e);
+    }
+  }
+
+  symInfoBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (symInfoOpen()) closeSymInfo();
+    else openSymInfo();
+  });
+  $("siClose").addEventListener("click", closeSymInfo);
+  document.addEventListener("click", (e) => {
+    if (!symInfoOpen() || symInfoEl.contains(e.target) || symInfoBtn.contains(e.target)) return;
+    closeSymInfo();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && symInfoOpen()) closeSymInfo();
+  });
 
   // ---------------------------------------------------------------- order book
   const BOOK_ROWS = 12;

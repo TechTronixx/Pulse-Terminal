@@ -56,6 +56,7 @@
         <symbol id="i-book" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5h8m-8 4h5m-5 6h8m-8 4h5M3 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm0 10a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
         <symbol id="i-pulse" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12h4l3 8l4-16l3 8h4"/></symbol>
         <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 6l-6 6l6 6"/></symbol>
+        <symbol id="i-ext" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5m-9 2L20 4m-5 0h5v5"/></symbol>
         <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1"/></symbol>
         <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0m9-3h.01"/><path d="M11 12h1v4h1"/></g></symbol>
         <symbol id="i-news" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1-4 0V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v12a3 3 0 0 0 3 3h11M8 8h4m-4 4h4m-4 4h4"/></symbol>
@@ -124,6 +125,10 @@
             <svg class="ic"><use href="#i-onchain" /></svg>
             <span>On-chain</span>
           </button>
+          <button class="tool-btn" id="symInfoBtn" type="button" aria-haspopup="true" aria-expanded="false" data-tip="Symbol info: full name, exchange, market type, and volume versus its 30-day average">
+            <svg class="ic"><use href="#i-info" /></svg>
+            <span>Info</span>
+          </button>
           <button class="tool-btn" id="indicatorsBtn" type="button" aria-haspopup="true" aria-expanded="false">
             <svg class="ic"><use href="#i-indicators" /></svg>
             <span>Indicators</span>
@@ -133,6 +138,31 @@
             <svg class="ic"><use href="#i-panel" /></svg>
             <span>Panels</span>
           </button>
+        </div>
+
+        <div class="menu syminfo" id="symInfo" role="dialog" aria-label="Symbol info" hidden>
+          <div class="syminfo-head">
+            <img id="siIcon" src="icons/coins/btc.svg" alt="" width="28" height="28" />
+            <span class="syminfo-sym num" id="siSymbol">BTCUSDT</span>
+            <span class="syminfo-badge">BINANCE</span>
+            <button class="icon-btn" id="siClose" type="button" aria-label="Close symbol info"><svg class="ic"><use href="#i-x" /></svg></button>
+          </div>
+          <div class="syminfo-name-row">
+            <span class="syminfo-name" id="siName">Bitcoin / TetherUS</span>
+            <a class="syminfo-link" id="siLink" href="#" target="_blank" rel="noopener" aria-label="Open on Binance"><svg class="ic ic-sm"><use href="#i-ext" /></svg></a>
+          </div>
+          <div class="syminfo-meta" id="siMeta">Spot &middot; Crypto</div>
+          <div class="syminfo-price-row">
+            <span class="syminfo-last num" id="siPrice">&ndash;</span>
+            <span class="syminfo-quote">USDT</span>
+            <span class="chip num" id="siChange">&ndash;</span>
+          </div>
+          <div class="syminfo-open"><span class="syminfo-dot"></span> Market open</div>
+          <dl class="syminfo-vol">
+            <div><dt>Volume</dt><dd class="num" id="siVol">&ndash;</dd></div>
+            <div><dt>Avg. volume (30D)</dt><dd class="num" id="siAvg">&ndash;</dd></div>
+          </dl>
+          <div class="syminfo-bar" aria-hidden="true"><i id="siBar"></i></div>
         </div>
       </section>
 

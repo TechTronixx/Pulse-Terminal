@@ -1149,6 +1149,122 @@ kbd {
   width: 24px;
   height: 24px;
 }
+/* ---------------------------------------------------------------- symbol info card */
+.syminfo {
+  top: calc(var(--top-h) + var(--bar-h) + 8px);
+  right: 10px;
+  width: 320px;
+  max-height: none;
+  padding: 16px 16px 18px;
+}
+.syminfo-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.syminfo-head img {
+  border-radius: 50%;
+  flex: none;
+}
+.syminfo-sym {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.syminfo-badge {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+  border: 1px solid var(--line-2);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.syminfo-head .icon-btn {
+  margin-left: auto;
+}
+.syminfo-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.syminfo-name {
+  color: var(--text-2);
+  font-size: 13px;
+}
+.syminfo-link {
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+}
+.syminfo-meta {
+  color: var(--text-3);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.syminfo-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 14px;
+}
+.syminfo-last {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.syminfo-quote {
+  color: var(--text-3);
+  font-size: 14px;
+  font-weight: 500;
+}
+.syminfo-open {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-2);
+  font-size: 12px;
+  margin-top: 6px;
+}
+.syminfo-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--up);
+  box-shadow: 0 0 0 3px var(--up-soft);
+}
+.syminfo-vol {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 0;
+}
+.syminfo-vol dt {
+  color: var(--text-3);
+  font-size: 12px;
+  margin: 0 0 2px;
+}
+.syminfo-vol dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.syminfo-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin-top: 8px;
+}
+.syminfo-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--up));
+  transition: width 240ms var(--ease-out);
+}
 .ind-list {
   list-style: none;
   margin: 0;
