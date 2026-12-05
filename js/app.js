@@ -37,6 +37,7 @@
     group: "crypto",
     tf: "4h",
     legendCollapsed: false,
+    symInfoOpen: true,
     chartType: "candlestick",
     theme: document.documentElement.getAttribute("data-theme") || "dark",
     panel: "book",
@@ -669,7 +670,7 @@
     updateQuote();
   }
 
-  // ---------------------------------------------------------------- symbol info card
+  // ---------------------------------------------------------------- symbol info panel (TradingView style)
   const symInfoEl = $("symInfo");
   const symInfoBtn = $("symInfoBtn");
   const avgVolCache = new Map(); // pair -> { avg, at }
@@ -679,16 +680,19 @@
     return !symInfoEl.hidden;
   }
 
-  function closeSymInfo() {
-    symInfoEl.hidden = true;
-    symInfoBtn.setAttribute("aria-expanded", "false");
+  function applySymInfoVisibility() {
+    symInfoEl.hidden = !state.symInfoOpen;
+    symInfoBtn.setAttribute("aria-pressed", String(!!state.symInfoOpen));
+    symInfoBtn.dataset.tip = state.symInfoOpen ? "Hide the symbol info panel" : "Show the symbol info panel";
+    if (state.symInfoOpen) {
+      symInfoAt = 0;
+      renderSymInfo();
+    }
   }
 
-  function openSymInfo() {
-    symInfoAt = 0;
-    renderSymInfo();
-    symInfoEl.hidden = false;
-    symInfoBtn.setAttribute("aria-expanded", "true");
+  // keep the panel clear of the price axis
+  function positionSymInfo() {
+    $("chart-wrapper").style.setProperty("--ps-w", chartView.priceScaleWidth() + "px");
   }
 
   function renderSymInfo() {
@@ -705,6 +709,7 @@
     $("siChange").dataset.dir = "";
     renderSymInfoLive();
     loadAvgVolume();
+    positionSymInfo();
   }
 
   function renderSymInfoLive(force) {
@@ -713,7 +718,9 @@
     if (!force && now - symInfoAt < 500) return;
     symInfoAt = now;
     const bars = model.bars;
-    if (bars.length) $("siPrice").textContent = fmtPrice(bars[bars.length - 1].close);
+    const price = bars.length ? bars[bars.length - 1].close : NaN;
+    if (!isNa(price)) $("siPrice").textContent = fmtPrice(price);
+    positionSymInfo();
     const tk = lastTicker;
     if (!tk) return;
     $("siVol").textContent = fmtCompact(tk.volume);
@@ -722,11 +729,13 @@
     $("siAvg").textContent = avg === null ? "\u2013" : fmtCompact(avg);
     const rel = avg && tk.volume ? Math.min(100, (tk.volume / avg) * 100) : 0;
     $("siBar").style.width = `${rel.toFixed(1)}%`;
-    if (tk.open) {
-      const pct = ((bars.length ? bars[bars.length - 1].close : tk.open) - tk.open) / tk.open * 100;
-      const chip = $("siChange");
-      chip.textContent = fmtPct(pct);
-      chip.dataset.dir = pct >= 0 ? "up" : "down";
+    if (tk.open && !isNa(price)) {
+      const diff = price - tk.open;
+      const pct = (diff / tk.open) * 100;
+      const chg = $("siChange");
+      chg.textContent = `${fmtPrice(diff)} (${fmtPct(pct)})`;
+      chg.dataset.dir = diff >= 0 ? "up" : "down";
+      $("siPrice").dataset.dir = chg.dataset.dir;
     }
   }
 
@@ -748,18 +757,10 @@
     }
   }
 
-  symInfoBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (symInfoOpen()) closeSymInfo();
-    else openSymInfo();
-  });
-  $("siClose").addEventListener("click", closeSymInfo);
-  document.addEventListener("click", (e) => {
-    if (!symInfoOpen() || symInfoEl.contains(e.target) || symInfoBtn.contains(e.target)) return;
-    closeSymInfo();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && symInfoOpen()) closeSymInfo();
+  symInfoBtn.addEventListener("click", () => {
+    state.symInfoOpen = !state.symInfoOpen;
+    applySymInfoVisibility();
+    save();
   });
 
   // ---------------------------------------------------------------- order book
@@ -963,6 +964,7 @@
         const el = p.id === "mcb" ? $("legendMcb") : p.id === "rsi" ? $("legendRsi") : null;
         if (el) el.style.transform = `translateY(${p.top}px)`;
       }
+      positionSymInfo();
     });
   }
   new ResizeObserver(queuePaneLayout).observe($("chart-wrapper"));
@@ -2579,6 +2581,7 @@
     chartView.setChartType(state.chartType, model);
     recreateVpvr();
     applyIndicators();
+    applySymInfoVisibility();
     startFeed();
     market.start(inst());
     // canvas text is drawn before webfonts load; redraw the axes once they are ready

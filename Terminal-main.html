@@ -120,7 +120,7 @@
             <svg class="ic"><use href="#i-onchain" /></svg>
             <span>On-chain</span>
           </button>
-          <button class="tool-btn" id="symInfoBtn" type="button" aria-haspopup="true" aria-expanded="false" data-tip="Symbol info: full name, exchange, market type, and volume versus its 30-day average">
+          <button class="tool-btn" id="symInfoBtn" type="button" aria-pressed="true" data-tip="Hide the symbol info panel">
             <svg class="ic"><use href="#i-info" /></svg>
             <span>Info</span>
           </button>
@@ -139,31 +139,6 @@
           <span class="quote-price num" id="lastPrice">&ndash;</span>
           <span class="quote-unit">USDT</span>
           <span class="chip num" id="changeChip" data-tip="Change versus the price 24 hours ago.">&ndash;</span>
-        </div>
-
-        <div class="menu syminfo" id="symInfo" role="dialog" aria-label="Symbol info" hidden>
-          <div class="syminfo-head">
-            <img id="siIcon" src="icons/coins/btc.svg" alt="" width="28" height="28" />
-            <span class="syminfo-sym num" id="siSymbol">BTCUSDT</span>
-            <span class="syminfo-badge">BINANCE</span>
-            <button class="icon-btn" id="siClose" type="button" aria-label="Close symbol info"><svg class="ic"><use href="#i-x" /></svg></button>
-          </div>
-          <div class="syminfo-name-row">
-            <span class="syminfo-name" id="siName">Bitcoin / TetherUS</span>
-            <a class="syminfo-link" id="siLink" href="#" target="_blank" rel="noopener" aria-label="Open on Binance"><svg class="ic ic-sm"><use href="#i-ext" /></svg></a>
-          </div>
-          <div class="syminfo-meta" id="siMeta">Spot &middot; Crypto</div>
-          <div class="syminfo-price-row">
-            <span class="syminfo-last num" id="siPrice">&ndash;</span>
-            <span class="syminfo-quote">USDT</span>
-            <span class="chip num" id="siChange">&ndash;</span>
-          </div>
-          <div class="syminfo-open"><span class="syminfo-dot"></span> Market open</div>
-          <dl class="syminfo-vol">
-            <div><dt>Volume</dt><dd class="num" id="siVol">&ndash;</dd></div>
-            <div><dt>Avg. volume (30D)</dt><dd class="num" id="siAvg">&ndash;</dd></div>
-          </dl>
-          <div class="syminfo-bar" aria-hidden="true"><i id="siBar"></i></div>
         </div>
       </section>
 
@@ -199,6 +174,30 @@
               <span>Cloud <b id="lgCloud">&ndash;</b></span>
             </div>
             <div class="legend-reads" id="lgPriceReads"></div>
+          </div>
+
+          <div class="syminfo" id="symInfo" role="complementary" aria-label="Symbol info">
+            <div class="syminfo-head">
+              <img id="siIcon" src="icons/coins/btc.svg" alt="" width="20" height="20" />
+              <span class="syminfo-sym num" id="siSymbol">BTCUSDT</span>
+              <span class="syminfo-badge">BINANCE</span>
+            </div>
+            <div class="syminfo-name-row">
+              <span class="syminfo-name" id="siName">Bitcoin / TetherUS</span>
+              <a class="syminfo-link" id="siLink" href="#" target="_blank" rel="noopener" aria-label="Open on Binance"><svg class="ic ic-sm"><use href="#i-ext" /></svg></a>
+            </div>
+            <div class="syminfo-meta" id="siMeta">Spot &middot; Crypto</div>
+            <div class="syminfo-price-row">
+              <span class="syminfo-last num" id="siPrice">&ndash;</span>
+              <span class="syminfo-quote">USDT</span>
+            </div>
+            <div class="syminfo-chg num" id="siChange">&ndash;</div>
+            <div class="syminfo-open"><span class="syminfo-dot"></span> Market open</div>
+            <dl class="syminfo-vol">
+              <div><dt>Volume</dt><dd class="num" id="siVol">&ndash;</dd></div>
+              <div><dt>Avg. volume (30D)</dt><dd class="num" id="siAvg">&ndash;</dd></div>
+            </dl>
+            <div class="syminfo-bar" aria-hidden="true"><i id="siBar"></i></div>
           </div>
 
           <div class="legend legend-pane" id="legendMcb" hidden>
