@@ -575,6 +575,33 @@ kbd {
   top: 6px;
   will-change: transform;
 }
+.legend[data-collapsed="true"] > :not(.legend-title) {
+  display: none;
+}
+.legend-toggle {
+  pointer-events: auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-left: -4px;
+  color: var(--text-3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.legend-toggle .ic {
+  width: 14px;
+  height: 14px;
+  transition: transform 140ms var(--ease-out);
+}
+.legend[data-collapsed="true"] .legend-toggle .ic {
+  transform: rotate(180deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  .legend-toggle:hover {
+    color: var(--text);
+  }
+}
 .legend-title {
   display: flex;
   align-items: baseline;

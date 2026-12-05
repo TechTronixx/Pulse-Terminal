@@ -7,9 +7,9 @@
   const IN = window.PulseInstruments;
   const PAIRS = IN.LIST.map((i) => i.id);
   const inst = () => IN.get(state.pair);
-  const TIMEFRAMES = ["1s", "1m", "3m", "5m", "15m", "30m", "1h", "4h", "1d", "1w", "1M"];
+  const TIMEFRAMES = ["1s", "1m", "3m", "5m", "15m", "30m", "1h", "4h", "8h", "12h", "1d", "1w", "1M"];
   const TF_LABEL = { "1d": "1D", "1w": "1W", "1M": "1M" };
-  const TF_NAME = { "1s": "1 second", "1m": "1 minute", "3m": "3 minutes", "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week", "1M": "1 month" };
+  const TF_NAME = { "1s": "1 second", "1m": "1 minute", "3m": "3 minutes", "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "4h": "4 hours", "8h": "8 hours", "12h": "12 hours", "1d": "1 day", "1w": "1 week", "1M": "1 month" };
   const CHART_TYPES = { candlestick: "Candles", heikinAshi: "Heikin Ashi", line: "Line" };
   const INDICATORS = [
     { key: "vol", name: "Volume", desc: "Bars at the bottom of the price pane: how much traded in each candle. Copper = candle closed up, grey = closed down." },
@@ -35,7 +35,8 @@
   const defaults = {
     pair: "BTC",
     group: "crypto",
-    tf: "1m",
+    tf: "4h",
+    legendCollapsed: false,
     chartType: "candlestick",
     theme: document.documentElement.getAttribute("data-theme") || "dark",
     panel: "book",
@@ -62,7 +63,13 @@
     s.vpvr = Object.assign({}, window.VPVRView ? VPVRView.DEFAULTS : {}, saved.vpvr, { enabled: !!s.ind.vpvr });
     if (!PAIRS.includes(s.pair)) s.pair = defaults.pair;
     if (!IN.GROUPS.some((g) => g.id === s.group)) s.group = IN.get(s.pair).group;
-    if (!PulseFeed.supports(IN.get(s.pair).venue, s.tf)) s.tf = "1m";
+    if (!PulseFeed.supports(IN.get(s.pair).venue, s.tf)) s.tf = defaults.tf;
+    // one-time migration: the old default was 1m with a 160-bar window, which opened
+    // on a tiny slice of the chart; switch users still on that default to 4h.
+    if (saved.v !== 3) {
+      if (saved.tf === "1m") s.tf = defaults.tf;
+      s.v = 3;
+    }
     if (s.panel === "insights") s.panel = "signal";
     if (!["book", "signal", "market", "watch"].includes(s.panel)) s.panel = "book";
     s.watch = (Array.isArray(saved.watch) ? saved.watch : defaults.watch).filter((id, i, a) => PAIRS.includes(id) && a.indexOf(id) === i);
@@ -920,11 +927,26 @@
     $("legendMcb").hidden = !state.ind.mcb;
     $("legendRsi").hidden = !state.ind.rsi;
     $("lgIchiRow").hidden = !state.ind.ichi;
+    applyLegendCollapse();
     const ip = ichiParams();
     $("lgIchiParams").textContent = [ip.tenkan, ip.kijun, ip.senkou, ip.displacement].join(" ");
     const p = state.mcb;
     $("lgMcbParams").textContent = [p.wt_emaLen, p.wt_avgLen, p.wt_maLen, p.mfi_smaLen, p.mfi_signLen, p.rsi_len, p.rsi_k, p.stoch_len, p.stoch_k].join(" ");
   }
+
+  function applyLegendCollapse() {
+    const lg = $("legendPrice");
+    lg.dataset.collapsed = String(!!state.legendCollapsed);
+    const btn = $("lgToggle");
+    btn.setAttribute("aria-expanded", String(!state.legendCollapsed));
+    btn.setAttribute("aria-label", state.legendCollapsed ? "Show legend details" : "Hide legend details");
+  }
+
+  $("lgToggle").addEventListener("click", () => {
+    state.legendCollapsed = !state.legendCollapsed;
+    applyLegendCollapse();
+    save();
+  });
 
   // pane legends follow the pane tops (panes can be resized by dragging)
   let layoutRaf = 0;
