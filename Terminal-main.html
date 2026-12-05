@@ -109,11 +109,6 @@
           <button type="button" role="radio" data-type="line" aria-label="Line" data-tip="Line of closing prices"><svg class="ic"><use href="#i-line" /></svg></button>
         </div>
 
-        <div class="quote" aria-live="off">
-          <span class="quote-price num" id="lastPrice">&ndash;</span>
-          <span class="chip num" id="changeChip" data-tip="Change versus the price 24 hours ago.">&ndash;</span>
-        </div>
-
         <dl class="stats-inline">
           <div data-tip="Highest price in the last 24 hours."><dt>24h high</dt><dd class="num" id="sHigh">&ndash;</dd></div>
           <div data-tip="Lowest price in the last 24 hours."><dt>24h low</dt><dd class="num" id="sLow">&ndash;</dd></div>
@@ -138,6 +133,12 @@
             <svg class="ic"><use href="#i-panel" /></svg>
             <span>Panels</span>
           </button>
+        </div>
+
+        <div class="quote" aria-live="off">
+          <span class="quote-price num" id="lastPrice">&ndash;</span>
+          <span class="quote-unit">USDT</span>
+          <span class="chip num" id="changeChip" data-tip="Change versus the price 24 hours ago.">&ndash;</span>
         </div>
 
         <div class="menu syminfo" id="symInfo" role="dialog" aria-label="Symbol info" hidden>
