@@ -469,6 +469,12 @@ kbd {
   z-index: 2;
   background: var(--bg);
 }
+/* the docked symbol panel already shows the price on desktop; keep the header quote for mobile */
+@media (min-width: 901px) {
+  .quote {
+    display: none;
+  }
+}
 .quote-unit {
   font-size: 11px;
   font-weight: 500;
