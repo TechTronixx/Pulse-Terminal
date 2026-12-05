@@ -690,11 +690,6 @@
     }
   }
 
-  // keep the panel clear of the price axis
-  function positionSymInfo() {
-    $("chart-wrapper").style.setProperty("--ps-w", chartView.priceScaleWidth() + "px");
-  }
-
   function renderSymInfo() {
     const it = inst();
     $("siIcon").src = it.icon;
@@ -709,7 +704,6 @@
     $("siChange").dataset.dir = "";
     renderSymInfoLive();
     loadAvgVolume();
-    positionSymInfo();
   }
 
   function renderSymInfoLive(force) {
@@ -720,7 +714,6 @@
     const bars = model.bars;
     const price = bars.length ? bars[bars.length - 1].close : NaN;
     if (!isNa(price)) $("siPrice").textContent = fmtPrice(price);
-    positionSymInfo();
     const tk = lastTicker;
     if (!tk) return;
     $("siVol").textContent = fmtCompact(tk.volume);
@@ -964,7 +957,6 @@
         const el = p.id === "mcb" ? $("legendMcb") : p.id === "rsi" ? $("legendRsi") : null;
         if (el) el.style.transform = `translateY(${p.top}px)`;
       }
-      positionSymInfo();
     });
   }
   new ResizeObserver(queuePaneLayout).observe($("chart-wrapper"));

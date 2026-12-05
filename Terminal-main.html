@@ -176,30 +176,6 @@
             <div class="legend-reads" id="lgPriceReads"></div>
           </div>
 
-          <div class="syminfo" id="symInfo" role="complementary" aria-label="Symbol info">
-            <div class="syminfo-head">
-              <img id="siIcon" src="icons/coins/btc.svg" alt="" width="20" height="20" />
-              <span class="syminfo-sym num" id="siSymbol">BTCUSDT</span>
-              <span class="syminfo-badge">BINANCE</span>
-            </div>
-            <div class="syminfo-name-row">
-              <span class="syminfo-name" id="siName">Bitcoin / TetherUS</span>
-              <a class="syminfo-link" id="siLink" href="#" target="_blank" rel="noopener" aria-label="Open on Binance"><svg class="ic ic-sm"><use href="#i-ext" /></svg></a>
-            </div>
-            <div class="syminfo-meta" id="siMeta">Spot &middot; Crypto</div>
-            <div class="syminfo-price-row">
-              <span class="syminfo-last num" id="siPrice">&ndash;</span>
-              <span class="syminfo-quote">USDT</span>
-            </div>
-            <div class="syminfo-chg num" id="siChange">&ndash;</div>
-            <div class="syminfo-open"><span class="syminfo-dot"></span> Market open</div>
-            <dl class="syminfo-vol">
-              <div><dt>Volume</dt><dd class="num" id="siVol">&ndash;</dd></div>
-              <div><dt>Avg. volume (30D)</dt><dd class="num" id="siAvg">&ndash;</dd></div>
-            </dl>
-            <div class="syminfo-bar" aria-hidden="true"><i id="siBar"></i></div>
-          </div>
-
           <div class="legend legend-pane" id="legendMcb" hidden>
             <div class="legend-title">
               <strong>Market Cipher B</strong>
@@ -234,6 +210,29 @@
 
         <aside class="panel" id="panel" aria-label="Market panels">
           <div class="panel-resizer" id="panelResizer" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0" data-tip="Drag to resize the panel. Double-click to reset. Arrow keys work too."></div>
+          <div class="syminfo" id="symInfo" role="complementary" aria-label="Symbol info">
+            <div class="syminfo-head">
+              <img id="siIcon" src="icons/coins/btc.svg" alt="" width="20" height="20" />
+              <span class="syminfo-sym num" id="siSymbol">BTCUSDT</span>
+              <span class="syminfo-badge">BINANCE</span>
+            </div>
+            <div class="syminfo-name-row">
+              <span class="syminfo-name" id="siName">Bitcoin / TetherUS</span>
+              <a class="syminfo-link" id="siLink" href="#" target="_blank" rel="noopener" aria-label="Open on Binance"><svg class="ic ic-sm"><use href="#i-ext" /></svg></a>
+            </div>
+            <div class="syminfo-meta" id="siMeta">Spot &middot; Crypto</div>
+            <div class="syminfo-price-row">
+              <span class="syminfo-last num" id="siPrice">&ndash;</span>
+              <span class="syminfo-quote">USDT</span>
+            </div>
+            <div class="syminfo-chg num" id="siChange">&ndash;</div>
+            <div class="syminfo-open"><span class="syminfo-dot"></span> Market open</div>
+            <dl class="syminfo-vol">
+              <div><dt>Volume</dt><dd class="num" id="siVol">&ndash;</dd></div>
+              <div><dt>Avg. volume (30D)</dt><dd class="num" id="siAvg">&ndash;</dd></div>
+            </dl>
+            <div class="syminfo-bar" aria-hidden="true"><i id="siBar"></i></div>
+          </div>
           <div class="panel-tabs" role="tablist" aria-label="Panels">
             <button type="button" role="tab" id="tab-book" aria-controls="view-book" aria-selected="true" data-tab="book">Order book</button>
             <button type="button" role="tab" id="tab-signal" aria-controls="view-signal" aria-selected="false" data-tab="signal">Signal</button>

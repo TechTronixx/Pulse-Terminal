@@ -1187,21 +1187,16 @@ kbd {
   width: 24px;
   height: 24px;
 }
-/* ---------------------------------------------------------------- symbol info panel (TradingView style) */
+/* ---------------------------------------------------------------- symbol info (docked in the panel) */
 .syminfo {
-  position: absolute;
-  top: 6px;
-  right: calc(var(--ps-w, 64px) + 14px);
-  z-index: 6;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-  max-width: 300px;
-  text-align: right;
+  gap: 2px;
+  flex: none;
+  padding: 10px 12px 12px;
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
   color: var(--text-2);
-  text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg);
 }
 .syminfo[hidden] {
   display: none;
@@ -1252,7 +1247,7 @@ kbd {
   display: flex;
   align-items: baseline;
   gap: 7px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 .syminfo-last {
   font-size: 26px;
@@ -1289,6 +1284,7 @@ kbd {
   gap: 6px;
   color: var(--text-2);
   font-size: 11.5px;
+  margin-top: 3px;
 }
 .syminfo-dot {
   width: 6px;
@@ -1299,9 +1295,9 @@ kbd {
 }
 .syminfo-vol {
   display: flex;
-  justify-content: flex-end;
-  gap: 18px;
-  margin: 10px 0 0;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
 }
 .syminfo-vol dt {
   color: var(--text-3);
@@ -1316,7 +1312,6 @@ kbd {
 }
 .syminfo-bar {
   width: 100%;
-  max-width: 220px;
   height: 4px;
   border-radius: 2px;
   background: var(--line-2);
@@ -1330,11 +1325,6 @@ kbd {
   border-radius: 2px;
   background: linear-gradient(90deg, var(--accent), var(--up));
   transition: width 240ms var(--ease-out);
-}
-@media (max-width: 900px) {
-  .syminfo {
-    display: none;
-  }
 }
 .ind-list {
   list-style: none;
