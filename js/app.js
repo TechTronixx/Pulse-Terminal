@@ -7,9 +7,9 @@
   const IN = window.PulseInstruments;
   const PAIRS = IN.LIST.map((i) => i.id);
   const inst = () => IN.get(state.pair);
-  const TIMEFRAMES = ["1s", "1m", "3m", "5m", "15m", "30m", "1h", "4h", "8h", "12h", "1d", "1w", "1M"];
-  const TF_LABEL = { "1d": "1D", "1w": "1W", "1M": "1M" };
-  const TF_NAME = { "1s": "1 second", "1m": "1 minute", "3m": "3 minutes", "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "4h": "4 hours", "8h": "8 hours", "12h": "12 hours", "1d": "1 day", "1w": "1 week", "1M": "1 month" };
+  const TIMEFRAMES = ["1s", "1m", "3m", "5m", "15m", "30m", "1h", "4h", "8h", "12h", "1d", "3d", "1w", "1M"];
+  const TF_LABEL = { "1d": "1D", "3d": "3D", "1w": "1W", "1M": "1M" };
+  const TF_NAME = { "1s": "1 second", "1m": "1 minute", "3m": "3 minutes", "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "4h": "4 hours", "8h": "8 hours", "12h": "12 hours", "1d": "1 day", "3d": "3 days", "1w": "1 week", "1M": "1 month" };
   const CHART_TYPES = { candlestick: "Candles", heikinAshi: "Heikin Ashi", line: "Line" };
   const INDICATORS = [
     { key: "vol", name: "Volume", desc: "Bars at the bottom of the price pane: how much traded in each candle. Copper = candle closed up, grey = closed down." },

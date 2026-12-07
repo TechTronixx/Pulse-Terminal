@@ -958,7 +958,7 @@
       },
       // daily and longer candles show dates only; intraday shows the time too
       setTimeframe(tf) {
-        const intraday = !["1d", "1w", "1M"].includes(tf);
+        const intraday = !["1d", "3d", "1w", "1M"].includes(tf);
         chart.applyOptions({ timeScale: { timeVisible: intraday, secondsVisible: tf === "1s" } });
       },
       setIndicators(ind) {
