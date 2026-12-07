@@ -392,6 +392,48 @@
     // lagging span: today's close against the price `shift` bars ago
     const past = bars[i - s];
     out.chikou = past ? (close > past.high ? "above" : close < past.low ? "below" : "inside") : "unknown";
+    // Kumo breakout: a recent bar closed out of the cloud (5-bar lookback)
+    out.kumoBreak = null;
+    for (let k = i; k > i - 5 && k > s; k--) {
+      const c0 = bars[k].close;
+      const c1 = bars[k - 1].close;
+      const jk = k - s;
+      const jk1 = k - 1 - s;
+      if (jk1 < 0) break;
+      const t0 = Math.max(ich.spanA[jk], ich.spanB[jk]);
+      const b0 = Math.min(ich.spanA[jk], ich.spanB[jk]);
+      const t1 = Math.max(ich.spanA[jk1], ich.spanB[jk1]);
+      const b1 = Math.min(ich.spanA[jk1], ich.spanB[jk1]);
+      if (isNa(t0) || isNa(b0) || isNa(t1) || isNa(b1)) break;
+      if (c0 > t0 && c1 <= t1) {
+        out.kumoBreak = { dir: "up", ago: i - k };
+        break;
+      }
+      if (c0 < b0 && c1 >= b1) {
+        out.kumoBreak = { dir: "down", ago: i - k };
+        break;
+      }
+    }
+    // Flat Kumo: span B running horizontally for 10+ future bars acts as a magnet
+    out.flatKumo = null;
+    {
+      const end = Math.min(ich.spanB.length - 1, i + Math.max(s, 0) + 30);
+      let run = 1;
+      let at = i;
+      for (let k = i; k < end; k++) {
+        const b0 = ich.spanB[k];
+        const b1 = ich.spanB[k + 1];
+        if (!isNa(b0) && !isNa(b1) && Math.abs(b1 - b0) < 1e-9) run++;
+        else {
+          if (run >= 10) {
+            out.flatKumo = { level: b0, bars: run, ahead: at > i };
+            break;
+          }
+          run = 1;
+          at = k + 1;
+        }
+      }
+    }
     let score = 0;
     score += out.position === "above" ? 0.4 : out.position === "below" ? -0.4 : 0;
     score += out.tk === "bull" ? 0.25 : out.tk === "bear" ? -0.25 : 0;
@@ -400,6 +442,39 @@
     out.score = score;
     out.thickness = Math.abs(a - b) / close;
     return out;
+  }
+
+  // Williams fractals: a bar whose high is above the n bars either side (fractal high),
+  // or whose low is below them (fractal low). Entries are only returned once the right
+  // side has printed, i.e. n bars after the pivot, matching the indicator's repaint rule.
+  function williamsFractals(bars, n = 2) {
+    const up = [];
+    const down = [];
+    for (let i = n; i < bars.length - n; i++) {
+      let isUp = true;
+      let isDown = true;
+      for (let k = 1; k <= n; k++) {
+        if (isUp && !(bars[i].high > bars[i - k].high && bars[i].high > bars[i + k].high)) isUp = false;
+        if (isDown && !(bars[i].low < bars[i - k].low && bars[i].low < bars[i + k].low)) isDown = false;
+        if (!isUp && !isDown) break;
+      }
+      if (isUp) up.push({ i, time: bars[i].time, price: bars[i].high });
+      if (isDown) down.push({ i, time: bars[i].time, price: bars[i].low });
+    }
+    return { up, down };
+  }
+
+  // Fractal stops: the last confirmed fractal low is the stop for a long, the last
+  // confirmed fractal high for a short (the trailing-stop use from the reference videos).
+  function fractalStops(fr) {
+    const low = fr && fr.down.length ? fr.down[fr.down.length - 1] : null;
+    const high = fr && fr.up.length ? fr.up[fr.up.length - 1] : null;
+    return {
+      low: low ? low.price : NA,
+      high: high ? high.price : NA,
+      lowIndex: low ? low.i : -1,
+      highIndex: high ? high.i : -1,
+    };
   }
 
   const api = {
@@ -423,6 +498,8 @@
     MCB_DEFAULTS,
     ichimoku,
     ichimokuRead,
+    williamsFractals,
+    fractalStops,
     ICHIMOKU_PRESETS,
     donchian,
   };

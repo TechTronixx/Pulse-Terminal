@@ -20,6 +20,7 @@
     { key: "vpvr", name: "VPVR", note: "Visible range", settings: "menuVpvr", desc: "Volume profile on the right edge: how much traded at each price in the visible range. POC = busiest price, VAH / VAL = the band holding 70% of volume." },
     { key: "ichi", name: "Ichimoku Cloud", note: "Auto: crypto 20/60/120/30, others 9/26/52/26", settings: "menuIchi", desc: "Trend at a glance. Price above the cloud = uptrend, below = downtrend, inside = no clear trend. Green cloud = bullish, red = bearish. Blue line crossing above red = momentum turning up. Settings adapt to 24/7 crypto vs stocks and commodities." },
     { key: "mcb", name: "Market Cipher B", note: "WaveTrend, MFI, Stoch", settings: "menuMcb", desc: "Momentum oscillator. Blue waves show momentum, green / red area shows money flow, dots mark crosses. Big green dot at the bottom = oversold buy signal, big red dot at the top = overbought sell signal. Open settings for the full guide." },
+    { key: "frac", name: "Williams Fractals", note: "5-bar pivots for stops", desc: "Williams' 5-bar fractals: a bar whose high is above the two bars either side is a fractal high (red arrow above), one whose low is below both is a fractal low (arrow below). A pivot prints two bars later. Traders trail stops behind the last fractal: below the last fractal low for longs, above the last fractal high for shorts." },
   ];
   const MCB_ALERTS = [
     { key: "buy", title: "Buy Signal - Green dot wavetrend", tone: "up" },
@@ -44,7 +45,7 @@
     panelOpen: true,
     panelW: null,
     watch: ["BTC", "ETH", "SOL", "NVDA", "SPY", "XAU", "CL"],
-    ind: { vol: true, vwap: false, rp: false, ema: false, rsi: false, vpvr: false, ichi: false, mcb: true },
+    ind: { vol: true, vwap: false, rp: false, ema: false, rsi: false, vpvr: false, ichi: false, mcb: true, frac: false },
     mcb: Object.assign({}, I.MCB_DEFAULTS),
     ichi: Object.assign({ preset: "auto" }, I.ICHIMOKU_PRESETS.classic),
     alerts: { inApp: true, notify: false },
@@ -209,6 +210,7 @@
       rsi: I.rsi(closes, 14),
       mcb: state.ind.mcb ? I.marketCipherB(bars, state.mcb) : null,
       ichi: state.ind.ichi ? I.ichimoku(bars, ichiParams()) : null,
+      fractals: state.ind.frac ? I.williamsFractals(bars) : null,
       rp: state.ind.rp && onchain && ONCHAIN_ASSET[state.pair] === onchain.asset ? rpSeries(bars, onchain) : null,
       tf: state.tf,
       closes,
@@ -1030,14 +1032,40 @@
           ? `Tenkan just crossed ${r.tkCross.dir === "up" ? "above" : "below"} Kijun${r.tkCross.ago ? ` ${r.tkCross.ago} bar${r.tkCross.ago > 1 ? "s" : ""} ago` : ""}, momentum turning ${r.tkCross.dir}.`
           : r.tk === "bull" ? "Tenkan is above Kijun, short-term momentum is up." : "Tenkan is below Kijun, short-term momentum is down.";
         const ahead = r.futureBullish ? "The cloud ahead is green." : "The cloud ahead is red.";
+        const kumo = r.kumoBreak
+          ? `Price broke ${r.kumoBreak.dir === "up" ? "above" : "below"} the cloud${r.kumoBreak.ago ? ` ${r.kumoBreak.ago} bar${r.kumoBreak.ago > 1 ? "s" : ""} ago` : " on this bar"}, the classic kumo breakout signal.`
+          : "";
+        const magnet = r.flatKumo
+          ? ` Flat Kumo ${r.flatKumo.ahead ? "ahead" : "here"} at ${fmtPrice(r.flatKumo.level)} acts as a magnet.`
+          : "";
         const tone = r.score > 0.3 ? "up" : r.score < -0.3 ? "down" : "flat";
         out.push({
           key: "ichi",
           name: "Ichimoku",
           tone,
           chip: `${r.position === "above" ? "Above" : r.position === "below" ? "Below" : "In"} cloud \u00b7 ${tone === "up" ? "bullish" : tone === "down" ? "bearish" : "mixed"}`,
-          text: `Price is ${where}. ${tk} ${ahead}`,
-          detail: `Cloud ${fmtPrice(r.cloudBottom)} \u2013 ${fmtPrice(r.cloudTop)} (${fmtNum(r.thickness * 100, 2)}% thick). Lagging span is ${r.chikou} the price ${model.ichi.shift} bars ago. Lengths ${Object.values(ichiParams()).join(" / ")}.`,
+          text: `Price is ${where}. ${tk} ${ahead} ${kumo}`.trim(),
+          detail: `Cloud ${fmtPrice(r.cloudBottom)} \u2013 ${fmtPrice(r.cloudTop)} (${fmtNum(r.thickness * 100, 2)}% thick). Lagging span is ${r.chikou} the price ${model.ichi.shift} bars ago.${magnet} Lengths ${Object.values(ichiParams()).join(" / ")}.`,
+        });
+      }
+    }
+
+    if (state.ind.frac && model.fractals) {
+      const st = I.fractalStops(model.fractals);
+      if (isNa(st.low) && isNa(st.high)) {
+        out.push({ key: "frac", name: "Fractals", tone: "flat", chip: "Warming up", text: "Not enough bars yet for fractal pivots." });
+      } else {
+        const longStop = isNa(st.low) ? null : ((price - st.low) / price) * 100;
+        const shortStop = isNa(st.high) ? null : ((st.high - price) / price) * 100;
+        out.push({
+          key: "frac",
+          name: "Fractals",
+          tone: "flat",
+          chip: longStop !== null ? `Stop ${fmtPrice(st.low)}` : `Stop ${fmtPrice(st.high)}`,
+          text: longStop !== null
+            ? `The last fractal low at ${fmtPrice(st.low)} sits ${fmtNum(longStop, 2)}% below price and is the trailing stop for a long.${shortStop !== null ? ` The last fractal high at ${fmtPrice(st.high)} is ${fmtNum(shortStop, 2)}% above, the stop guide for a short.` : ""}`
+            : `The last fractal high at ${fmtPrice(st.high)} sits ${fmtNum(shortStop, 2)}% above price, the stop guide for a short.`,
+          detail: "Williams 5-bar pivots. A fractal prints two bars after the pivot, so the newest swing can still be forming.",
         });
       }
     }
@@ -1177,7 +1205,7 @@
     chip("lgRsiRead", by.rsi);
     // price-pane chips: Ichimoku, EMA, VWAP
     const host = $("lgPriceReads");
-    const html = ["ichi", "ema", "vwap"]
+    const html = ["ichi", "frac", "ema", "vwap"]
       .filter((k) => by[k])
       .map((k) => `<span class="read-chip" data-tone="${by[k].tone}"><em>${by[k].name}</em> ${by[k].chip}</span>`)
       .join("");

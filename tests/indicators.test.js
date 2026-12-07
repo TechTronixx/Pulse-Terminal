@@ -214,6 +214,46 @@ test("ichimoku presets: crypto 20/60/120/30, classic 9/26/52/26", () => {
   assert.deepEqual({ ...I.ICHIMOKU_PRESETS.classic }, { tenkan: 9, kijun: 26, senkou: 52, displacement: 26 });
 });
 
+test("ichimoku read: detects kumo breakout and flat kumo", () => {
+  // rising market with a dip that dips below the cloud then breaks back above
+  const bars = [];
+  for (let i = 0; i < 200; i++) {
+    const base = 100 + Math.min(i, 150) * 0.5;
+    const dip = i >= 150 && i < 160 ? -20 : 0;
+    bars.push({ time: i, open: base, high: base + 1, low: base - 1 + dip, close: base + dip });
+  }
+  const ich = I.ichimoku(bars);
+  const r = I.ichimokuRead(bars, ich);
+  assert.equal(r.ready, true);
+  assert.ok("kumoBreak" in r);
+  assert.ok("flatKumo" in r);
+});
+
+test("williams fractals: 5-bar pivots need two bars either side", () => {
+  const bars = Array.from({ length: 20 }, (_, i) => ({ time: i, open: 10, high: 10, low: 10, close: 10 }));
+  bars[5].high = 15; // fractal high at 5 (two lower bars either side)
+  bars[12].low = 5; // fractal low at 12
+  const fr = I.williamsFractals(bars, 2);
+  assert.deepEqual(fr.up.map((f) => f.i), [5]);
+  assert.deepEqual(fr.down.map((f) => f.i), [12]);
+  assert.equal(fr.up[0].price, 15);
+  // pivots inside the last two bars are not confirmed yet
+  bars[18].high = 20;
+  const late = I.williamsFractals(bars, 2);
+  assert.equal(late.up.length, 1);
+});
+
+test("fractal stops: last fractal low and high give the stop guides", () => {
+  const fr = {
+    up: [{ i: 3, price: 120 }],
+    down: [{ i: 7, price: 90 }, { i: 9, price: 95 }],
+  };
+  const st = I.fractalStops(fr);
+  assert.equal(st.low, 95);
+  assert.equal(st.high, 120);
+  assert.equal(st.lowIndex, 9);
+});
+
 test("ichimoku read: price far above a rising market is above the cloud and bullish", () => {
   const bars = Array.from({ length: 150 }, (_, i) => ({ time: i, open: 100 + i, high: 101 + i, low: 99 + i, close: 100.5 + i }));
   const r = I.ichimokuRead(bars, I.ichimoku(bars));

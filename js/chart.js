@@ -498,8 +498,25 @@
     }
 
     // ---- main + overlay series ----
+    // ---- Williams fractals (price pane markers) ----
+    let fracMarkers = null;
+    function applyFractals(model) {
+      const fr = model && model.fractals;
+      if (!fr || !model.bars.length || !LWC.createSeriesMarkers) {
+        if (fracMarkers) fracMarkers.setMarkers([]);
+        return;
+      }
+      const marks = [];
+      for (const f of fr.up.slice(-80)) marks.push({ time: f.time, position: "aboveBar", color: t.down, shape: "arrowDown" });
+      for (const f of fr.down.slice(-80)) marks.push({ time: f.time, position: "belowBar", color: t.up, shape: "arrowUp" });
+      marks.sort((a, b) => a.time - b.time);
+      if (!fracMarkers) fracMarkers = LWC.createSeriesMarkers(main, marks);
+      else fracMarkers.setMarkers(marks);
+    }
+
     function buildMain() {
       if (main) chart.removeSeries(main);
+      fracMarkers = null;
       if (chartType === "line") {
         main = chart.addSeries(LWC.LineSeries, {
           color: t.line,
@@ -857,6 +874,7 @@
         MCB_KEYS.forEach((k) => mcbGroup[k].setData(cols[k]));
         mcbGroup.band.setItems(bandItems(model));
       }
+      applyFractals(model);
     }
 
     function update(model, from) {
@@ -939,7 +957,10 @@
       theme: () => t,
       setTheme(name, model) {
         applyTheme(name);
-        if (model && model.bars.length) volume.setData(model.bars.map((_, i) => volPoint(model, i)));
+        if (model && model.bars.length) {
+          volume.setData(model.bars.map((_, i) => volPoint(model, i)));
+          applyFractals(model);
+        }
       },
       setPrecision(p, move) {
         precision = p;
@@ -951,7 +972,10 @@
       setChartType(type, model) {
         chartType = type;
         buildMain();
-        if (model && model.bars.length) main.setData(model.bars.map((_, i) => mainPoint(model, i)));
+        if (model && model.bars.length) {
+          main.setData(model.bars.map((_, i) => mainPoint(model, i)));
+          applyFractals(model);
+        }
       },
       setSecondsVisible(v) {
         chart.applyOptions({ timeScale: { secondsVisible: v } });
@@ -971,6 +995,7 @@
         else removeMcb();
         if (ind.rsi) addRsi();
         else removeRsi();
+        if (!ind.frac && fracMarkers) fracMarkers.setMarkers([]);
       },
       setMcbParams(p) {
         mcbParams = p;
