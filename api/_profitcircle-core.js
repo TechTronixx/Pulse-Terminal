@@ -48,7 +48,7 @@ const CROSS_SOURCE = {
   spx: "S&P 500 (Yahoo Finance, FRED fallback)",
   teny: "US 10Y Treasury yield (Yahoo Finance, FRED fallback)",
   btcgbp: "BTC/GBP (Yahoo Finance, Binance fallback)",
-  silver: "Silver (Binance XAGUSDT or Yahoo SI=F)",
+  silver: "Silver (Yahoo SI=F, Binance fallback)",
   dominance: "CoinGecko global",
   alts: "Binance spot daily klines or CoinGecko (alt/BTC)",
 };

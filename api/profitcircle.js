@@ -75,15 +75,17 @@ async function fetchMacro(yahooSymbol, fredId) {
 }
 
 async function fetchSilver() {
+  // COMEX silver (Yahoo SI=F) first: the Binance XAGUSDT perp trades at a sizeable basis
+  // some months (30d move differed by ~8 points in Dec 2026), which would flip the read.
+  try {
+    const s = parseYahooChart(await getJson("https://query1.finance.yahoo.com/v8/finance/chart/SI%3DF?range=2y&interval=1d"));
+    if (s && s.length) return s;
+  } catch (_) {}
   try {
     const rows = parseBinanceKlines(
       await getJson("https://fapi.binance.com/fapi/v1/klines?symbol=XAGUSDT&interval=1d&limit=500"),
     );
     if (rows && rows.length) return rows.map((k) => ({ t: k.t, v: k.close }));
-  } catch (_) {}
-  try {
-    const s = parseYahooChart(await getJson("https://query1.finance.yahoo.com/v8/finance/chart/SI%3DF?range=2y&interval=1d"));
-    if (s && s.length) return s;
   } catch (_) {}
   return null;
 }
