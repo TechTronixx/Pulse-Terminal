@@ -60,6 +60,10 @@
       chikou: "#9ccc65",
       rp: "#f7931a",
       rp70: "#2ec4b6",
+      mrm50: "#4cc38a",
+      mrm350: "#c792ea",
+      lgfit: "#9a9a95",
+      lgreset: "#f7931a",
       spanA: "rgba(102, 187, 106, 0.85)",
       spanB: "rgba(239, 83, 80, 0.85)",
       cloudUp: "rgba(76, 175, 80, 0.15)",
@@ -89,6 +93,10 @@
       kijun: "#b71c1c",
       chikou: "#558b2f",
       rp: "#d9770b",
+      mrm50: "#13633e",
+      mrm350: "#8a46c2",
+      lgfit: "#6b6a65",
+      lgreset: "#a35500",
       rp70: "#0f8f84",
       spanA: "rgba(56, 142, 60, 0.85)",
       spanB: "rgba(211, 47, 47, 0.85)",
@@ -461,6 +469,8 @@
     let mcbParams = null;
     let ichiGroup = null;
     let rpGroup = null;
+    let cycleGroup = null;
+    let logGroup = null;
 
     // ---- helpers ----
     const lineOpts = (color, extra) =>
@@ -602,6 +612,66 @@
       } else {
         rpGroup.rp.setData([]);
         rpGroup.band.setData([]);
+      }
+    }
+
+    // ---- Mr. P cycle MAs (50W / 350W) and log regression (price pane, BTC) ----
+    function addCycle() {
+      if (cycleGroup) return;
+      const mk = (color, width) => chart.addSeries(LWC.LineSeries, lineOpts(color, { lineWidth: width, priceFormat: priceFormat() }), 0);
+      cycleGroup = { s50: mk(t.mrm50, 2), s350: mk(t.mrm350, 2) };
+      try {
+        cycleGroup.s50.setSeriesOrder(1);
+        cycleGroup.s350.setSeriesOrder(2);
+      } catch (_) {}
+    }
+    function removeCycle() {
+      if (!cycleGroup) return;
+      chart.removeSeries(cycleGroup.s50);
+      chart.removeSeries(cycleGroup.s350);
+      cycleGroup = null;
+    }
+    function cycleSetData(model) {
+      if (!cycleGroup) return;
+      const idx = Array.from({ length: model.bars.length }, (_, i) => i);
+      if (model.mrm) {
+        cycleGroup.s50.setData(idx.map((i) => val(model.bars[i].time, model.mrm.s50[i])));
+        cycleGroup.s350.setData(idx.map((i) => val(model.bars[i].time, model.mrm.s350[i])));
+      } else {
+        cycleGroup.s50.setData([]);
+        cycleGroup.s350.setData([]);
+      }
+    }
+
+    function addLog() {
+      if (logGroup) return;
+      const mk = (color, width, style) =>
+        chart.addSeries(LWC.LineSeries, lineOpts(color, { lineWidth: width, lineStyle: style === undefined ? LWC.LineStyle.Dashed : style, priceFormat: priceFormat() }), 0);
+      logGroup = { fit: mk(t.lgfit, 1), hi: mk(t.lgreset, 1), lo: mk(t.lgreset, 1) };
+      try {
+        logGroup.fit.setSeriesOrder(1);
+        logGroup.hi.setSeriesOrder(2);
+        logGroup.lo.setSeriesOrder(2);
+      } catch (_) {}
+    }
+    function removeLog() {
+      if (!logGroup) return;
+      chart.removeSeries(logGroup.fit);
+      chart.removeSeries(logGroup.hi);
+      chart.removeSeries(logGroup.lo);
+      logGroup = null;
+    }
+    function logSetData(model) {
+      if (!logGroup) return;
+      const idx = Array.from({ length: model.bars.length }, (_, i) => i);
+      if (model.mrl) {
+        logGroup.fit.setData(idx.map((i) => val(model.bars[i].time, model.mrl.fit[i])));
+        logGroup.hi.setData(idx.map((i) => val(model.bars[i].time, model.mrl.hi[i])));
+        logGroup.lo.setData(idx.map((i) => val(model.bars[i].time, model.mrl.lo[i])));
+      } else {
+        logGroup.fit.setData([]);
+        logGroup.hi.setData([]);
+        logGroup.lo.setData([]);
       }
     }
 
@@ -863,6 +933,8 @@
       ema21.setData(idx.map((i) => val(model.bars[i].time, model.ema21[i])));
       if (rsiGroup) rsiGroup.line.setData(idx.map((i) => val(model.bars[i].time, model.rsi[i])));
       rpSetData(model);
+      cycleSetData(model);
+      logSetData(model);
       ichiSetData(model);
       if (mcbGroup && model.mcb) {
         const cols = {};
@@ -891,6 +963,15 @@
         if (rpGroup && model.rp) {
           rpGroup.rp.update(val(model.bars[i].time, model.rp[i]), hist);
           rpGroup.band.update(val(model.bars[i].time, model.rp[i] * 0.7), hist);
+        }
+        if (cycleGroup && model.mrm) {
+          cycleGroup.s50.update(val(model.bars[i].time, model.mrm.s50[i]), hist);
+          cycleGroup.s350.update(val(model.bars[i].time, model.mrm.s350[i]), hist);
+        }
+        if (logGroup && model.mrl) {
+          logGroup.fit.update(val(model.bars[i].time, model.mrl.fit[i]), hist);
+          logGroup.hi.update(val(model.bars[i].time, model.mrl.hi[i]), hist);
+          logGroup.lo.update(val(model.bars[i].time, model.mrl.lo[i]), hist);
         }
         if (mcbGroup && model.mcb) {
           const p = mcbPoints(model, i);
@@ -927,6 +1008,15 @@
       if (rpGroup) {
         rpGroup.rp.applyOptions({ color: t.rp });
         rpGroup.band.applyOptions({ color: t.rp70 });
+      }
+      if (cycleGroup) {
+        cycleGroup.s50.applyOptions({ color: t.mrm50 });
+        cycleGroup.s350.applyOptions({ color: t.mrm350 });
+      }
+      if (logGroup) {
+        logGroup.fit.applyOptions({ color: t.lgfit });
+        logGroup.hi.applyOptions({ color: t.lgreset });
+        logGroup.lo.applyOptions({ color: t.lgreset });
       }
       if (ichiGroup) {
         ichiGroup.tenkan.applyOptions({ color: t.tenkan });
@@ -967,6 +1057,8 @@
         minMove = move;
         [main, vwap, ema9, ema21].forEach((s) => s && s.applyOptions({ priceFormat: priceFormat() }));
         if (rpGroup) [rpGroup.rp, rpGroup.band].forEach((s) => s.applyOptions({ priceFormat: priceFormat() }));
+        if (cycleGroup) [cycleGroup.s50, cycleGroup.s350].forEach((s) => s.applyOptions({ priceFormat: priceFormat() }));
+        if (logGroup) [logGroup.fit, logGroup.hi, logGroup.lo].forEach((s) => s.applyOptions({ priceFormat: priceFormat() }));
         if (ichiGroup) ["spanA", "spanB", "tenkan", "kijun", "chikou"].forEach((k) => ichiGroup[k].applyOptions({ priceFormat: priceFormat() }));
       },
       setChartType(type, model) {
@@ -989,6 +1081,10 @@
         buildOverlays(ind);
         if (ind.rp) addRp();
         else removeRp();
+        if (ind.mrm) addCycle();
+        else removeCycle();
+        if (ind.mrl) addLog();
+        else removeLog();
         if (ind.ichi) addIchi();
         else removeIchi();
         if (ind.mcb) addMcb();

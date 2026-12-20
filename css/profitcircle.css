@@ -1,0 +1,236 @@
+/* css/profitcircle.css -- Mr. P playbook view (js/profitcircle-view.js).
+   Extends the full-screen view styles in css/onchain.css and the tokens in css/styles.css. */
+
+/* chart legend ink for the two Mr. P overlays */
+:root {
+  --pc-mrm50: #4cc38a;
+  --pc-mrm350: #c792ea;
+  --pc-lgfit: #9a9a95;
+  --pc-lgreset: #f7931a;
+}
+[data-theme="light"] {
+  --pc-mrm50: #13633e;
+  --pc-mrm350: #8a46c2;
+  --pc-lgfit: #6b6a65;
+  --pc-lgreset: #a35500;
+}
+.lg-mrm50 { color: var(--pc-mrm50) !important; }
+.lg-mrm350 { color: var(--pc-mrm350) !important; }
+.lg-lgfit { color: var(--pc-lgfit) !important; }
+.lg-lgreset { color: var(--pc-lgreset) !important; }
+
+.pc-tag {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  white-space: nowrap;
+}
+
+/* verdict counts row */
+.pc-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* chart boxes */
+.pc-hero-chart {
+  height: min(52vh, 460px);
+  min-height: 340px;
+  position: relative;
+  margin-top: 14px;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.pc-mini {
+  position: relative;
+  height: 132px;
+  margin-top: 12px;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+/* halving timeline */
+.pc-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.pc-tl-row {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.pc-tl-k {
+  font-size: 11px;
+  color: var(--text-3);
+}
+.pc-tl-v {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.pc-tl-s {
+  grid-column: 2;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+/* levels table */
+.pc-levels {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+}
+.pc-lv-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.9fr) minmax(150px, 1.1fr) minmax(0, 1.6fr);
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.pc-lv-k {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.pc-lv-v {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.pc-lv-s {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.pc-lv-row[data-tone="bull"] .pc-lv-v {
+  color: var(--oc-cheap);
+}
+.pc-lv-row[data-tone="bear"] .pc-lv-v {
+  color: var(--oc-hot);
+}
+
+/* alt/BTC rows */
+.pc-altlist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.pc-alt-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 62px 62px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.pc-alt-id {
+  font-weight: 600;
+  color: var(--text);
+}
+.pc-alt-head {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.pc-alt-h {
+  text-align: right;
+}
+.pc-alt-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.pc-alt-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 3px;
+  background: var(--oc-cheap);
+}
+.pc-alt-bar i[data-tone="neg"] {
+  background: var(--oc-hot);
+}
+.pc-alt-row b {
+  text-align: right;
+  font-weight: 600;
+}
+.pc-alt-r30 {
+  text-align: right;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.pc-alt-cap {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+/* method notes */
+.pc-notes {
+  gap: 0;
+}
+.pc-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pc-list li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.pc-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.pc-notes .oc-card-foot {
+  margin-top: 16px;
+}
+
+@media (max-width: 720px) {
+  .pc-lv-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pc-lv-s {
+    grid-column: 1 / -1;
+  }
+  .pc-tl-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pc-tl-s {
+    grid-column: 1;
+  }
+  .pc-tag {
+    display: none;
+  }
+  .pc-hero-chart {
+    height: 300px;
+    min-height: 300px;
+  }
+}

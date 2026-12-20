@@ -16,6 +16,7 @@
     <link rel="preconnect" href="https://api.binance.com" crossorigin />
     <link rel="stylesheet" href="css/styles.css" />
     <link rel="stylesheet" href="css/onchain.css" />
+    <link rel="stylesheet" href="css/profitcircle.css" />
     <script>
       // theme before first paint: saved choice, else the OS preference
       (function () {
@@ -66,6 +67,7 @@
         <symbol id="i-star-on" viewBox="0 0 24 24"><path fill="currentColor" d="m8.243 7.34l-6.38.925l-.113.023a1 1 0 0 0-.44 1.684l4.622 4.499l-1.09 6.355l-.013.11a1 1 0 0 0 1.464.944l5.706-3l5.693 3l.1.046a1 1 0 0 0 1.352-1.1l-1.091-6.355l4.624-4.5l.078-.085a1 1 0 0 0-.633-1.62l-6.38-.926l-2.852-5.78a1 1 0 0 0-1.794 0z"/></symbol>
         <symbol id="i-list" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 6h11M9 12h11M9 18h11M5 6v.01M5 12v.01M5 18v.01"/></symbol>
         <symbol id="i-onchain" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m4 19l4-6l4 2l4-5l4 4v5zm0-7l3-4l4 2l5-6l4 4"/></symbol>
+        <symbol id="i-playbook" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6v13m9-13v13m9-13v13"/></symbol>
       </defs>
     </svg>
 
@@ -120,6 +122,10 @@
             <svg class="ic"><use href="#i-onchain" /></svg>
             <span>On-chain</span>
           </button>
+          <button class="tool-btn" id="pcBtn" type="button" hidden data-tip="Mr. P playbook: 350W/50W SMA, log regression reset band, quarterly candles, lowest weekly open, halving clock and macro reads">
+            <svg class="ic"><use href="#i-playbook" /></svg>
+            <span>Mr. P</span>
+          </button>
           <button class="tool-btn" id="symInfoBtn" type="button" aria-pressed="true" data-tip="Hide the symbol info panel">
             <svg class="ic"><use href="#i-info" /></svg>
             <span>Info</span>
@@ -162,6 +168,14 @@
             <div class="legend-row num" id="lgVolRow">Vol <b id="lgV">&ndash;</b></div>
             <div class="legend-row num" id="lgVwapRow" hidden>VWAP <b class="lg-vwap" id="lgVwap">&ndash;</b></div>
             <div class="legend-row num" id="lgRpRow" hidden>RP <b class="lg-rp" id="lgRp">&ndash;</b><span class="legend-gap"></span>0.7&times; <b class="lg-rp70" id="lgRp70">&ndash;</b></div>
+            <div class="legend-row num" id="lgMrmRow" hidden>
+              <span>50W <b class="lg-mrm50" id="lgMrm50">&ndash;</b></span>
+              <span>350W <b class="lg-mrm350" id="lgMrm350">&ndash;</b></span>
+            </div>
+            <div class="legend-row num" id="lgMrlRow" hidden>
+              <span>Log trend <b class="lg-lgfit" id="lgLgFit">&ndash;</b></span>
+              <span>Reset <b class="lg-lgreset" id="lgLgReset">&ndash;</b></span>
+            </div>
             <div class="legend-row num" id="lgEmaRow" hidden>
               EMA 9 <b class="lg-ema9" id="lgEma9">&ndash;</b>
               <span class="legend-gap"></span>
@@ -318,6 +332,12 @@
                 <span class="tag" id="vdOcTag">&ndash;</span>
                 <span class="oc-lean-note" id="vdOcNote"></span>
                 <button type="button" class="text-btn" id="vdOcOpen">Open on-chain view</button>
+              </div>
+              <div class="oc-lean" id="vdPcLean" hidden>
+                <span class="oc-lean-title" data-tip="Mr. P (@ProfitCircle_) cycle models: MVRV Z, 350W and 50W SMA, log regression reset band, quarterly candles, lowest weekly open, halving clock and macro reads.">Mr. P playbook</span>
+                <span class="tag" id="vdPcTag">&ndash;</span>
+                <span class="oc-lean-note" id="vdPcNote"></span>
+                <button type="button" class="text-btn" id="vdPcOpen">Open playbook</button>
               </div>
               <p class="fineprint">Rule-based, recalculated live. A reading of indicators, not financial advice.</p>
             </div>
@@ -629,6 +649,8 @@
     <script src="js/market.js"></script>
     <script src="js/onchain.js"></script>
     <script src="js/onchain-view.js"></script>
+    <script src="js/profitcircle.js"></script>
+    <script src="js/profitcircle-view.js"></script>
     <div class="tip" id="tip" role="tooltip" hidden></div>
     <script src="js/vpvr.js"></script>
     <script src="js/vpvr-view.js"></script>

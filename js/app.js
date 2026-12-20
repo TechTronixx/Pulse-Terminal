@@ -21,6 +21,8 @@
     { key: "ichi", name: "Ichimoku Cloud", note: "Auto: crypto 20/60/120/30, others 9/26/52/26", settings: "menuIchi", desc: "Trend at a glance. Price above the cloud = uptrend, below = downtrend, inside = no clear trend. Green cloud = bullish, red = bearish. Blue line crossing above red = momentum turning up. Settings adapt to 24/7 crypto vs stocks and commodities." },
     { key: "mcb", name: "Market Cipher B", note: "WaveTrend, MFI, Stoch", settings: "menuMcb", desc: "Momentum oscillator. Blue waves show momentum, green / red area shows money flow, dots mark crosses. Big green dot at the bottom = oversold buy signal, big red dot at the top = overbought sell signal. Open settings for the full guide." },
     { key: "frac", name: "Williams Fractals", note: "5-bar pivots for stops", desc: "Williams' 5-bar fractals: a bar whose high is above the two bars either side is a fractal high (red arrow above), one whose low is below both is a fractal low (arrow below). A pivot prints two bars later. Traders trail stops behind the last fractal: below the last fractal low for longs, above the last fractal high for shorts." },
+    { key: "mrm", name: "Cycle MAs", note: "50W / 350W \u00b7 BTC", desc: "The two long moving averages from Mr. P's cycle framework: the 50-week average (green, his reclaim confirmation) and the 350-week average (purple, the rare long-run value region). Weekly closes from Coin Metrics; BTC only." },
+    { key: "mrl", name: "Log regression", note: "BTC \u00b7 reset band", desc: "A logarithmic trend fitted to all BTC history (grey dashes) with the model reset band at -1.8 to -2 standard deviations below it (orange dashes). Price deep under the fit and near the band is the value end of his cycle model. BTC only." },
   ];
   const MCB_ALERTS = [
     { key: "buy", title: "Buy Signal - Green dot wavetrend", tone: "up" },
@@ -45,7 +47,7 @@
     panelOpen: true,
     panelW: null,
     watch: ["BTC", "ETH", "SOL", "NVDA", "SPY", "XAU", "CL"],
-    ind: { vol: true, vwap: false, rp: false, ema: false, rsi: false, vpvr: false, ichi: false, mcb: true, frac: false },
+    ind: { vol: true, vwap: false, rp: false, ema: false, rsi: false, vpvr: false, ichi: false, mcb: true, frac: false, mrm: false, mrl: false },
     mcb: Object.assign({}, I.MCB_DEFAULTS),
     ichi: Object.assign({ preset: "auto" }, I.ICHIMOKU_PRESETS.classic),
     alerts: { inApp: true, notify: false },
@@ -190,6 +192,70 @@
       })
       .catch((err) => console.warn("[onchain]", err));
   }
+  // ---- Mr. P playbook data (cycle MAs overlay, log regression overlay, verdict strip) ----
+  let pcData = null;
+  let pcPromise = null;
+  let pcGen = 0;
+
+  function loadProfitcircle() {
+    if (!pcPromise) {
+      pcPromise = fetch("/api/profitcircle").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+      pcPromise.catch(() => (pcPromise = null));
+    }
+    return pcPromise;
+  }
+
+  // Carry a weekly series onto chart bars: each bar reads the latest weekly value at or before it.
+  function carryPoints(bars, times, vals) {
+    const out = new Array(bars.length).fill(NaN);
+    let j = -1;
+    let last = NaN;
+    for (let i = 0; i < bars.length; i++) {
+      const bt = bars[i].time;
+      while (j + 1 < times.length && times[j + 1] <= bt) {
+        j++;
+        if (typeof vals[j] === "number" && Number.isFinite(vals[j])) last = vals[j];
+      }
+      out[i] = j >= 0 ? last : NaN;
+    }
+    return out;
+  }
+
+  // Log trend and reset band values at each bar time from the regression parameters.
+  function logLines(bars, lr) {
+    const at = (b, offset) => {
+      const days = (b.time - lr.epoch) / 86400;
+      if (!(days > 0)) return NaN;
+      return Math.pow(10, lr.a * Math.log(days) + lr.b + offset * lr.sigma);
+    };
+    return {
+      fit: bars.map((b) => at(b, 0)),
+      hi: bars.map((b) => at(b, lr.resetHighZ)),
+      lo: bars.map((b) => at(b, lr.resetLowZ)),
+    };
+  }
+
+  function applyProfitcircle(d) {
+    pcData = d;
+    if (state.ind.mrm || state.ind.mrl) {
+      model = computeModel(model.bars);
+      if (model.bars.length) chartView.setData(model);
+    }
+    renderLegendVisibility();
+    updateLegend();
+    scheduleReads(true);
+    renderVerdict(true);
+  }
+
+  function ensureProfitcircle() {
+    if (pcData) return;
+    const gen = ++pcGen;
+    loadProfitcircle()
+      .then((d) => {
+        if (gen === pcGen && d && d.price && d.weekly) applyProfitcircle(d);
+      })
+      .catch((err) => console.warn("[profitcircle]", err));
+  }
   let vpvrView = null;
   let lastBarTime = null;
   let hoverIndex = -1;
@@ -212,6 +278,8 @@
       ichi: state.ind.ichi ? I.ichimoku(bars, ichiParams()) : null,
       fractals: state.ind.frac ? I.williamsFractals(bars) : null,
       rp: state.ind.rp && onchain && ONCHAIN_ASSET[state.pair] === onchain.asset ? rpSeries(bars, onchain) : null,
+      mrm: state.ind.mrm && pcData && state.pair === "BTC" ? { s50: carryPoints(bars, pcData.weekly.t, pcData.weekly.sma50), s350: carryPoints(bars, pcData.weekly.t, pcData.weekly.sma350) } : null,
+      mrl: state.ind.mrl && pcData && pcData.logreg && state.pair === "BTC" ? logLines(bars, pcData.logreg) : null,
       tf: state.tf,
       closes,
     };
@@ -330,6 +398,7 @@
       scheduleReads(true);
       loadVwapSeed(bars);
       ensureOnchain();
+      ensureProfitcircle();
     },
     onBars(bars, { from, reset, closedTimes, trimmed }) {
       if (!historyReady) return;
@@ -455,6 +524,7 @@
   function toggleIndicator(key, on) {
     state.ind[key] = on === undefined ? !state.ind[key] : !!on;
     if (key === "rp" && state.ind.rp && ONCHAIN_ASSET[state.pair] && !onchain) ensureOnchain();
+    if ((key === "mrm" || key === "mrl") && state.ind[key] && state.pair === "BTC" && !pcData) ensureProfitcircle();
     applyIndicators();
   }
 
@@ -560,6 +630,8 @@
     renderLegendMeta();
     const oc = $("onchainBtn");
     if (oc) oc.hidden = !ONCHAIN_ASSET[state.pair];
+    const pc = $("pcBtn");
+    if (pc) pc.hidden = state.pair !== "BTC";
     if (symInfoOpen()) renderSymInfo();
   }
 
@@ -610,6 +682,7 @@
     $("themeBtn").setAttribute("aria-label", name === "dark" ? "Switch to light theme" : "Switch to dark theme");
     chartView.setTheme(name, model);
     if (window.PulseOnchainView && PulseOnchainView.isOpen()) PulseOnchainView.setTheme(name);
+    if (window.PulseProfitCircleView && PulseProfitCircleView.isOpen()) PulseProfitCircleView.setTheme(name);
     if (vpvrView) vpvrView.refreshTheme();
     save();
   }
@@ -630,6 +703,21 @@
 
   $("onchainBtn").addEventListener("click", openOnchain);
   $("vdOcOpen").addEventListener("click", openOnchain);
+
+  // ---------------------------------------------------------------- Mr. P playbook
+  function openProfitcircle() {
+    if (!window.PulseProfitCircleView) return;
+    PulseProfitCircleView.open({
+      theme: state.theme,
+      load: loadProfitcircle,
+      onClose: () => {
+        const b = $("pcBtn");
+        if (b && !b.hidden) b.focus();
+      },
+    });
+  }
+  $("pcBtn").addEventListener("click", openProfitcircle);
+  $("vdPcOpen").addEventListener("click", openProfitcircle);
 
   // ---------------------------------------------------------------- quote + ticker
   let lastTicker = null;
@@ -886,6 +974,14 @@
       setVal("lgRp", model.rp[i], fmtPrice);
       setVal("lgRp70", model.rp[i] * 0.7, fmtPrice);
     }
+    if (state.ind.mrm && model.mrm) {
+      setVal("lgMrm50", model.mrm.s50[i], fmtPrice);
+      setVal("lgMrm350", model.mrm.s350[i], fmtPrice);
+    }
+    if (state.ind.mrl && model.mrl) {
+      setVal("lgLgFit", model.mrl.fit[i], fmtPrice);
+      setVal("lgLgReset", model.mrl.lo[i], fmtPrice);
+    }
     if (state.ind.ema) {
       setVal("lgEma9", model.ema9[i], fmtPrice);
       setVal("lgEma21", model.ema21[i], fmtPrice);
@@ -919,6 +1015,8 @@
     $("lgVolRow").hidden = !state.ind.vol;
     $("lgVwapRow").hidden = !state.ind.vwap;
     $("lgRpRow").hidden = !(state.ind.rp && model.rp);
+    $("lgMrmRow").hidden = !(state.ind.mrm && model.mrm);
+    $("lgMrlRow").hidden = !(state.ind.mrl && model.mrl);
     $("lgEmaRow").hidden = !state.ind.ema;
     $("legendMcb").hidden = !state.ind.mcb;
     $("legendRsi").hidden = !state.ind.rsi;
@@ -1186,6 +1284,44 @@
         });
       }
     }
+
+    // Mr. P cycle overlays (BTC): 50W / 350W averages and the log regression band
+    if (state.ind.mrm && model.mrm && pcData) {
+      const a = model.mrm.s50[i];
+      const b = model.mrm.s350[i];
+      if (!isNa(a) && !isNa(b)) {
+        const above50 = price > a;
+        const cross = pcData.sma50w && pcData.sma50w.cross;
+        const fresh = above50 && cross && cross.lastUp && cross.lastUp.weeksAgo <= 26;
+        out.push({
+          key: "mrm",
+          name: "Cycle MAs",
+          tone: above50 ? "up" : "down",
+          chip: fresh ? "50W reclaimed" : above50 ? "Above 50W" : "Below 50W",
+          text: above50
+            ? `Price is ${fmtNum(((price - a) / a) * 100, 1)}% above the 50-week average (${fmtPrice(a)}) and ${fmtNum(((price - b) / b) * 100, 1)}% ${price >= b ? "above" : "below"} the 350-week average (${fmtPrice(b)}).${fresh ? " The 50W reclaim is Mr. P's bottom confirmation; ATH followed 86-575 days later in past cycles." : ""}`
+            : `Price is ${fmtNum(((a - price) / a) * 100, 1)}% below the 50-week average (${fmtPrice(a)}), his reclaim line, and ${fmtNum(((b - price) / b) * 100, 1)}% below the 350-week average (${fmtPrice(b)}).`,
+          detail: "Weekly closes from Coin Metrics: 50-week SMA (green, reclaim confirmation) and 350-week SMA (purple, the long-run value region).",
+        });
+      }
+    }
+    if (state.ind.mrl && model.mrl && pcData && pcData.logreg) {
+      const fit = model.mrl.fit[i];
+      const lo = model.mrl.lo[i];
+      const hi = model.mrl.hi[i];
+      if (!isNa(fit) && !isNa(lo) && !isNa(hi)) {
+        const z = (Math.log10(price) - Math.log10(fit)) / pcData.logreg.sigma;
+        const where = price >= hi ? "above the reset band" : price > lo ? "inside the reset band" : "below the reset band";
+        out.push({
+          key: "mrl",
+          name: "Log regression",
+          tone: z <= -1 ? "up" : z >= 1 ? "down" : "flat",
+          chip: `${z >= 0 ? "+" : ""}${fmtNum(z, 2)}\u03c3 vs trend`,
+          text: `Price is ${fmtNum(Math.abs(z), 2)} standard deviations ${z < 0 ? "below" : "above"} the log trend (${fmtPrice(fit)}) and ${where} (${fmtPrice(lo)} - ${fmtPrice(hi)}): ${z <= -1 ? "the deep-value end of Mr. P's cycle model." : z >= 1 ? "stretched above trend." : "around trend."}`,
+          detail: `Log trend ${fmtPrice(fit)}; reset band -1.8\u03c3 to -2\u03c3 = ${fmtPrice(lo)} - ${fmtPrice(hi)}. OLS of log10(price) on ln(days) over all BTC history.`,
+        });
+      }
+    }
     return out;
   }
 
@@ -1205,7 +1341,7 @@
     chip("lgRsiRead", by.rsi);
     // price-pane chips: Ichimoku, EMA, VWAP
     const host = $("lgPriceReads");
-    const html = ["ichi", "frac", "ema", "vwap"]
+    const html = ["ichi", "frac", "mrm", "mrl", "ema", "vwap"]
       .filter((k) => by[k])
       .map((k) => `<span class="read-chip" data-tone="${by[k].tone}"><em>${by[k].name}</em> ${by[k].chip}</span>`)
       .join("");
@@ -1600,6 +1736,19 @@
         tag.textContent = cyc.label;
         tag.dataset.tone = cyc.tone === "bull" ? "up" : cyc.tone === "bear" ? "down" : "flat";
         $("vdOcNote").textContent = cyc.reasons[0] || "";
+      }
+    }
+
+    // Mr. P playbook strip (BTC only): slow cycle read, not part of the score
+    const pcEl = $("vdPcLean");
+    if (pcEl) {
+      const pcCyc = state.pair === "BTC" && pcData && window.PulseProfitCircle ? PulseProfitCircle.cycle(pcData) : null;
+      pcEl.hidden = !pcCyc;
+      if (pcCyc) {
+        const tag = $("vdPcTag");
+        tag.textContent = pcCyc.label;
+        tag.dataset.tone = pcCyc.tone === "bull" ? "up" : pcCyc.tone === "bear" ? "down" : "flat";
+        $("vdPcNote").textContent = `${pcCyc.counts.bull} of ${pcCyc.total} models bullish`;
       }
     }
 
@@ -2444,6 +2593,7 @@
     out.push({ group: "View", label: "Show order book", keys: "book depth orderbook panel", run: () => (isMobile() ? setMobileView("book") : setPanelTab("book")) });
     out.push({ group: "View", label: "Show Pulse verdict and signals", keys: "signal verdict insights ai buy sell long short", run: () => (isMobile() ? setMobileView("signal") : setPanelTab("signal")) });
     if (ONCHAIN_ASSET[state.pair]) out.push({ group: "View", label: "On-chain dashboard: realized price, MVRV and cycle reads", keys: "onchain on-chain realized mvrv nupl cycle value", run: () => openOnchain() });
+    out.push({ group: "View", label: "Mr. P playbook: 350W/50W SMA, log regression, quarterly candles, macro", keys: "mr p profitcircle profit circle playbook 350w 50w log regression quarterly halving dxy macro cycle", run: () => openProfitcircle() });
     for (const it of IN.LIST) {
       const on = inWatch(it.id);
       out.push({
