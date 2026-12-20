@@ -8,9 +8,11 @@
 
 const {
   ALT_BASKET,
+  CG_ALT_IDS,
   parseYahooChart,
   parseFredCsv,
   parseBinanceKlines,
+  parseCoingeckoAlts,
   buildProfile,
 } = require("./_profitcircle-core.js");
 
@@ -109,6 +111,15 @@ async function fetchAlts() {
   return out;
 }
 
+async function fetchGeckoAlts() {
+  try {
+    const url = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${CG_ALT_IDS}&price_change_percentage=7d,30d&per_page=20&page=1`;
+    return parseCoingeckoAlts(await getJson(url));
+  } catch (_) {
+    return null;
+  }
+}
+
 async function fetchBtcKlines() {
   try {
     return parseBinanceKlines(await getJson("https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=31"));
@@ -118,7 +129,7 @@ async function fetchBtcKlines() {
 }
 
 async function load() {
-  const [cm, dxy, spx, teny, btcgbp, silver, dominance, altKlines, btcKlines] = await Promise.allSettled([
+  const [cm, dxy, spx, teny, btcgbp, silver, dominance, altKlines, btcKlines, altGecko] = await Promise.allSettled([
     fetchCoinMetrics(),
     fetchMacro("DX-Y.NYB", null), // ICE DXY only; the FRED broad index is a different series
     fetchMacro("%5EGSPC", "SP500"),
@@ -131,6 +142,7 @@ async function load() {
     }),
     fetchAlts(),
     fetchBtcKlines(),
+    fetchGeckoAlts(),
   ]);
   if (cm.status !== "fulfilled") throw cm.reason;
   const val = (r) => (r.status === "fulfilled" ? r.value : null);
@@ -139,6 +151,7 @@ async function load() {
     dominance: val(dominance),
     altKlines: val(altKlines),
     btcKlines: val(btcKlines),
+    altGecko: val(altGecko),
   });
 }
 

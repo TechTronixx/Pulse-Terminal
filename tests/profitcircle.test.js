@@ -407,3 +407,21 @@ test("cycle verdict averages all reads, agrees with counts and is symmetric", ()
   assert.ok(cbe.score < -0.5, `expected overheated, got ${cbe.score}`);
   assert.match(cbe.label, /Overheated|Caution/);
 });
+
+test("CoinGecko alt fallback converts USD changes into alt/BTC changes", () => {
+  const json = [
+    { id: "ethereum", price_change_percentage_7d_in_currency: 3.0, price_change_percentage_30d_in_currency: -13.0 },
+    { id: "solana", price_change_percentage_7d_in_currency: 4.0, price_change_percentage_30d_in_currency: -16.0 },
+  ];
+  const map = C.parseCoingeckoAlts(json);
+  assert.deepEqual(map.ETH, { u7d: 0.03, u30d: -0.13 });
+  // BTC fell 25% in USD over 30 days: ETH -13% in USD means +16% against BTC
+  const r = C.altBtcStatsFromMap(map, 0, -0.25);
+  assert.equal(r.n, 2);
+  const eth = r.items.find((x) => x.id === "ETH");
+  assert.ok(close(eth.r7d, 0.03, 1e-9));
+  assert.ok(close(eth.r30d, 0.87 / 0.75 - 1, 1e-9));
+  assert.equal(r.capCount, 0);
+  assert.equal(C.parseCoingeckoAlts({ error: "rate" }), null);
+  assert.equal(C.altBtcStatsFromMap(null, 0, 0), null);
+});

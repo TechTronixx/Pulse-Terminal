@@ -37,14 +37,20 @@ const HALVINGS = [
 const NEXT_HALVING = { date: "2028-04-12", t: Date.parse("2028-04-12T00:00:00Z") / 1000 };
 
 const ALT_BASKET = ["ETH", "SOL", "XRP", "BNB", "ADA", "DOGE", "LINK", "AVAX", "NEAR", "OP", "SUI", "LTC"];
+// CoinGecko ids for the same basket (used when Binance is blocked from the host region).
+const CG_ALTS = {
+  ETH: "ethereum", SOL: "solana", XRP: "ripple", BNB: "binancecoin", ADA: "cardano", DOGE: "dogecoin",
+  LINK: "chainlink", AVAX: "avalanche-2", NEAR: "near", OP: "optimism", SUI: "sui", LTC: "litecoin",
+};
+const CG_ALT_IDS = ALT_BASKET.map((id) => CG_ALTS[id]).join(",");
 const CROSS_SOURCE = {
   dxy: "ICE US Dollar Index (Yahoo Finance)",
-  spx: "S&P 500 (Yahoo Finance)",
-  teny: "US 10Y Treasury yield (Yahoo Finance)",
-  btcgbp: "BTC/GBP (Yahoo Finance)",
-  silver: "Silver (Binance XAGUSDT perp)",
+  spx: "S&P 500 (Yahoo Finance, FRED fallback)",
+  teny: "US 10Y Treasury yield (Yahoo Finance, FRED fallback)",
+  btcgbp: "BTC/GBP (Yahoo Finance, Binance fallback)",
+  silver: "Silver (Binance XAGUSDT or Yahoo SI=F)",
   dominance: "CoinGecko global",
-  alts: "Binance spot daily klines",
+  alts: "Binance spot daily klines or CoinGecko (alt/BTC)",
 };
 
 const num = (v) => {
@@ -431,6 +437,22 @@ function ratioSeries(a, b) {
   return out.length ? out : null;
 }
 
+// Summarize per-alt 7d / 30d changes against BTC. Negative = alt lost to BTC.
+function summarizeAlts(items) {
+  if (!items.length) return null;
+  const avg = (vals) => {
+    const ok = vals.filter((v) => v !== null);
+    return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
+  };
+  return {
+    items: items.map((x) => ({ id: x.id, r7d: x.r7d === null ? null : round5(x.r7d), r30d: x.r30d === null ? null : round5(x.r30d) })),
+    avg7d: avg(items.map((x) => x.r7d)),
+    avg30d: avg(items.map((x) => x.r30d)),
+    capCount: items.filter((x) => x.r7d !== null && x.r7d <= -0.1).length,
+    n: items.length,
+  };
+}
+
 // Alt/BTC 7d and 30d changes from Binance daily klines. Negative = alt lost to BTC.
 function altBtcStats(altKlines, btcKlines) {
   if (!btcKlines || !btcKlines.length) return null;
@@ -451,18 +473,40 @@ function altBtcStats(altKlines, btcKlines) {
     if (r7 === null && r30 === null) continue;
     items.push({ id, r7d: r7, r30d: r30 });
   }
-  if (!items.length) return null;
-  const avg = (vals) => {
-    const ok = vals.filter((v) => v !== null);
-    return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null;
-  };
-  return {
-    items: items.map((x) => ({ id: x.id, r7d: round5(x.r7d), r30d: round5(x.r30d) })),
-    avg7d: avg(items.map((x) => x.r7d)),
-    avg30d: avg(items.map((x) => x.r30d)),
-    capCount: items.filter((x) => x.r7d !== null && x.r7d <= -0.1).length,
-    n: items.length,
-  };
+  return summarizeAlts(items);
+}
+
+// CoinGecko /coins/markets?vs_currency=usd -> { [id]: { u7d, u30d } } in USD.
+// (CoinGecko's vs_currency=btc percentages were inconsistent with its own BTC chart,
+// so the USD changes are converted to alt/BTC changes with BTC's USD change instead.)
+function parseCoingeckoAlts(json) {
+  if (!Array.isArray(json)) return null;
+  const byId = new Map(json.map((x) => [x && x.id, x]));
+  const out = {};
+  for (const id of ALT_BASKET) {
+    const row = byId.get(CG_ALTS[id]);
+    if (!row) continue;
+    const u7 = num(row.price_change_percentage_7d_in_currency);
+    const u30 = num(row.price_change_percentage_30d_in_currency);
+    if (u7 === null && u30 === null) continue;
+    out[id] = { u7d: u7 === null ? null : u7 / 100, u30d: u30 === null ? null : u30 / 100 };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// alt/BTC change = (1 + altUSD) / (1 + btcUSD) - 1.
+function altBtcStatsFromMap(map, btc7, btc30) {
+  if (!map) return null;
+  const items = [];
+  for (const id of ALT_BASKET) {
+    const m = map[id];
+    if (!m) continue;
+    const r7 = m.u7d !== null && isFinite(btc7) && 1 + btc7 !== 0 ? (1 + m.u7d) / (1 + btc7) - 1 : null;
+    const r30 = m.u30d !== null && isFinite(btc30) && 1 + btc30 !== 0 ? (1 + m.u30d) / (1 + btc30) - 1 : null;
+    if (r7 === null && r30 === null) continue;
+    items.push({ id, r7d: r7, r30d: r30 });
+  }
+  return summarizeAlts(items);
 }
 
 // ---------------------------------------------------------------- payload
@@ -561,7 +605,9 @@ function buildProfile(rows, aux = {}) {
     if (base) tenyDelta30 = last.v - base.v; // percentage points
   }
 
-  const alts = altBtcStats(aux.altKlines, aux.btcKlines);
+  const btcC7 = changeOver(btcSeries, 7);
+  const btcC30 = changeOver(btcSeries, 30);
+  const alts = altBtcStats(aux.altKlines, aux.btcKlines) || altBtcStatsFromMap(aux.altGecko, btcC7, btcC30);
 
   const missing = {};
   for (const k of Object.keys(CROSS_SOURCE)) {
@@ -644,6 +690,8 @@ module.exports = {
   HALVINGS,
   NEXT_HALVING,
   ALT_BASKET,
+  CG_ALTS,
+  CG_ALT_IDS,
   CROSS_SOURCE,
   weekStart,
   monthStart,
@@ -666,7 +714,10 @@ module.exports = {
   changeOver,
   seriesStats,
   ratioSeries,
+  summarizeAlts,
   altBtcStats,
+  parseCoingeckoAlts,
+  altBtcStatsFromMap,
   buildProfile,
   round5,
 };
