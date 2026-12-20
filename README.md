@@ -54,7 +54,7 @@ A fast, single-view terminal for crypto, US stocks and commodities in real time,
 
 - **Core**: Vanilla HTML5, CSS3, JavaScript (ES6+). No build step.
 - **Charting**: [Lightweight Charts](https://www.tradingview.com/lightweight-charts/) v5.3.0 (panes, custom series primitives).
-- **Icons**: Tabler UI icons and Cryptocurrency Color coin icons from [Iconify](https://iconify.design), stored locally.
+- **Icons**: Tabler UI icons and Cryptocurrency Color coin icons from [Iconify](https://iconify.design), stored locally. The favicon is the PulseRectangle01 glyph from [Hugeicons Free](https://hugeicons.com) (MIT, see `icons/LICENSE-hugeicons.txt`).
 - **Fonts**: Roobert, Satoshi (Fontshare) and Chivo Mono (Google Fonts), self-hosted in `fonts/`.
 - **News**: `api/news.js`, a Vercel serverless function that reads public RSS feeds and scores headlines. No API key needed.
 - **Market data**: [alternative.me Fear & Greed](https://alternative.me/crypto/fear-and-greed-index/) and [CoinGecko](https://www.coingecko.com/) public APIs.
