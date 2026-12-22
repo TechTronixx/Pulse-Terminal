@@ -29,7 +29,7 @@ Restrained: neutrals plus one copper accent used for state (selected tab underli
 | `--accent` | `#e2783f` | `#c4561d` | State only |
 | `--up` / `--down` | `#e8854f` / `#f2566f` | `#b44f19` / `#c92a46` | Signed numbers, book sides |
 
-Candles: up copper (`#e2783f` dark, `#c4561d` light), down light grey (`#d4d4d4`) in dark and near-black (`#2c2c2c`) in light. Volume uses the same pair at low alpha.
+Chart bars and candles use a red/green pair while the rest of the UI stays copper: up green (`#0ecb81` dark, `#0a915c` light), down red (`#f6465d` dark, `#cf304a` light). Volume bars use the same pair at low alpha.
 
 Market Cipher B keeps the Pine script's own colors (`MCB_COLORS` in `js/chart.js`, converted with `color.new` transparency rules). Only the white level lines and zero line follow the theme ink so they stay visible in light mode.
 

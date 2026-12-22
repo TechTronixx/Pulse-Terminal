@@ -12,7 +12,7 @@
   const TF_NAME = { "1s": "1 second", "1m": "1 minute", "3m": "3 minutes", "5m": "5 minutes", "15m": "15 minutes", "30m": "30 minutes", "1h": "1 hour", "4h": "4 hours", "8h": "8 hours", "12h": "12 hours", "1d": "1 day", "3d": "3 days", "1w": "1 week", "1M": "1 month" };
   const CHART_TYPES = { candlestick: "Candles", heikinAshi: "Heikin Ashi", line: "Line" };
   const INDICATORS = [
-    { key: "vol", name: "Volume", desc: "Bars at the bottom of the price pane: how much traded in each candle. Copper = candle closed up, grey = closed down." },
+    { key: "vol", name: "Volume", desc: "Bars at the bottom of the price pane: how much traded in each candle. Green = candle closed up, red = closed down." },
     { key: "vwap", name: "VWAP", note: "Session, UTC", desc: "Volume-weighted average price since 00:00 UTC. Price above VWAP means buyers are paying more than today's average; below means sellers are in control." },
     { key: "rp", name: "Realized Price", note: "BTC / ETH", desc: "Orange line: the average price at which every coin last moved on-chain \u2014 the market's rough cost basis. Teal line: 30% below it (0.7\u00d7), the band BTC has historically bottomed near after losing realized price. On-chain daily data; only for BTC and ETH." },
     { key: "ema", name: "EMA 9 / 21", desc: "Two exponential moving averages. Blue (9) reacts fast, purple (21) is slower. Blue above purple = short-term uptrend." },
